@@ -581,6 +581,10 @@ two classes, the W3C loader's copies, one document per named graph), and the
 index serves it instead of a class scan per row. Known limit:
 a constant subject is still looked up in the default collection, not in the
 collection its `_id` names; and `isIRI()` is false for an `_id` identity.
+A constant subject given a type (`<x> a :Company`) is read where that class is
+stored, inside a UNION arm, an OPTIONAL, a MINUS, an EXISTS or a sub-SELECT as
+in the pattern that types it (#338; `AlgebraVisitor.new_child`, which makes the
+visitor of every nested scope).
 
 **Subjects without a type pattern.** SPARQL over a property graph rarely names
 every subject's class (LDBC writes `?m :hasCreator ?p`), so the predicate
