@@ -1330,6 +1330,27 @@ development convenience, not for a database that holds several tenants. The filt
 input — there is no SPARQL syntax that suppresses it (this is the
 mitigation for §8.6 T12).
 
+**A declared tenant field, and one an analysis inferred** (#335). `phys:tenantField` in an
+ontology, or a flat `tenantField` on a mapping entity, is *declared*: a query on that class
+with no tenant is refused (422 `E_TRANSLATE_CROSS_TENANT_JOIN`). The analyzer's nested `tenantScope`
+block is *inferred*, from the names of classes and fields, so it never refuses a query:
+
+- With a tenant (`X-Tenant-Id`, or `ARANGO_SPARQL_DEFAULT_TENANT`), the class is held to it
+  as if the field were declared, on every route.
+- With none, the class is read unfiltered, with the advisory `W_SCHEMA_TENANT_NOT_FILTERED`.
+  The caller's own database login still decides what can be read.
+- A class the analyzer links to a tenant but gives no field, or whose tenant is nested in an
+  object, is read unfiltered. So is a class covering documents that keep their tenant
+  differently. The advisory says so when the request names a tenant.
+
+A class is matched by its collection and label, not its name, so another class on the same
+collection is held to the tenant too, and the filter tests the stored attribute, not the
+analyzer's property name. An ontology that declares any `phys:tenantField` has said which
+classes are scoped; nothing is inferred beside it. The tenant's own class (`tenant_root`) is
+not filtered. Under a control plane nothing is inferred: only a project's mapping names
+tenant fields (§8.7). (`translate/tenant_inference.py`; the analyzer's OWL export leaves the
+block out, arango-schema-analyzer#132, so it is read from the mapping.)
+
 **Concrete example.** With this minimal mapping:
 
 ```turtle
@@ -1665,6 +1686,7 @@ route's `X-Schema-Warnings-Count` is the count of the translation's
 | `W_SCHEMA_LOW_CONFIDENCE` | `metadata.confidence < 0.5`; the operator should review the mapping before relying on it for a production workload. |
 | `W_SCHEMA_DRIFT_STATS` | `/schema/status` detected a counts-fingerprint change since last refresh. Cardinality-aware planning may be stale. |
 | `W_SCHEMA_DRIFT_SHAPE` | `/schema/status` detected a shape-fingerprint change since last refresh. The mapping itself is stale; a re-acquire is recommended. |
+| `W_SCHEMA_TENANT_NOT_FILTERED` | The query reads a class the analyzer marked as holding tenants' rows, and they are not filtered by tenant: the request names no tenant, or the class has no single tenant field to filter on (§6.5.1, #335). Names the class; send `X-Tenant-Id`, or declare `phys:tenantField`. |
 | `W_SCHEMA_URI_INDEX_MISSING` | A union read checks a later member's rows for a copy in an earlier member by `_uri` (§6.1, #124), reads an attribute from every copy of a union row's IRI (§6.1, #147), or a `DESCRIBE <iri>` looks the IRI up in a collection (§6.1, #150), and the schema analysis shows that collection has no persistent, hash or skiplist index whose first field is `_uri`, so it is scanned once per row or per DESCRIBE. Names the collection; add the index, then refresh the analysis. Reported only from a mapping that lists indexes (the service's analysis, or an analyzer-written reverse CSI). |
 | `W_SCHEMA_GEO_INDEX_MISSING` | A `FILTER` requires a geo test an index could serve (§6.9.2), and the schema analysis shows the collection has no geo index on that one attribute, so every document is tested. Names the collection and the attribute; add the index with `geoJson: true`, then refresh the analysis. Reported from the same mappings as `W_SCHEMA_URI_INDEX_MISSING`. |
 
