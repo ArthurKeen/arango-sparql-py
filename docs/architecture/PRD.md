@@ -437,6 +437,7 @@ and `test_error_bodies.py` enforce):
 | Hard result-row cap exceeded | `200` with truncated body | Result envelope + `X-Schema-Warnings-Count` + warning header `Warning: 299 - "W_RESULT_TRUNCATED row cap <n> reached"` | §8.6 T8 |
 | Request body too large | `413` | JSON `E_REQUEST_TOO_LARGE` | `SPARQL_PROTOCOL_MAX_BODY_BYTES` |
 | Tenant header names another tenant (control plane) | `403` | JSON `E_TENANT_MISMATCH` | §8.7 |
+| Project with no mapping whose analysis shows tenants (control plane) | `403` | JSON `E_PROJECT_MAPPING_REQUIRED` | §8.7 |
 | Rate-limited | `429` | JSON `E_RATE_LIMITED` | No `Retry-After` header yet (§8.3) |
 | Auth required (in `PUBLIC_MODE`) | `401` | JSON `E_AUTH_REQUIRED` | `WWW-Authenticate: Bearer` |
 
@@ -1069,7 +1070,7 @@ then post-processes:
 **Resolution priority on `strategy="auto"`** (matches the sister project):
 analyzer wins when installed; on `ImportError` we fall back to heuristic
 and attach `metadata.warnings = [{"code": "ANALYZER_NOT_INSTALLED"}]`.
-Explicit `strategy="heuristic"` skips analyzer; explicit
+Explicit `strategy="heuristic"` skips analyzer (refused under a control plane, §8.7); explicit
 `strategy="analyzer"` raises if missing.
 
 **A detected triple store has no classes of its own.** Both strategies
@@ -1348,6 +1349,27 @@ database login can already read. The exception is `/sparql` with no session and
 development convenience, not for a database that holds several tenants. The filter is **emitted by the translator**, not by user
 input — there is no SPARQL syntax that suppresses it (this is the
 mitigation for §8.6 T12).
+
+**A declared tenant field, and one an analysis inferred** (#335). `phys:tenantField` in an
+ontology, or a flat `tenantField` on a mapping entity, is *declared*: a query on that class
+with no tenant is refused (422 `E_TRANSLATE_CROSS_TENANT_JOIN`). The analyzer's nested `tenantScope`
+block is *inferred*, from the names of classes and fields, so it never refuses a query:
+
+- With a tenant (`X-Tenant-Id`, or `ARANGO_SPARQL_DEFAULT_TENANT`), the class is held to it
+  as if the field were declared, on every route.
+- With none, the class is read unfiltered, with the advisory `W_SCHEMA_TENANT_NOT_FILTERED`.
+  The caller's own database login still decides what can be read.
+- A class the analyzer links to a tenant but gives no field, or whose tenant is nested in an
+  object, is read unfiltered. So is a class covering documents that keep their tenant
+  differently. The advisory says so when the request names a tenant.
+
+A class is matched by its collection and label, not its name, so another class on the same
+collection is held to the tenant too, and the filter tests the stored attribute, not the
+analyzer's property name. An ontology that declares any `phys:tenantField` has said which
+classes are scoped; nothing is inferred beside it. The tenant's own class (`tenant_root`) is
+not filtered. Under a control plane nothing is inferred: only a project's mapping names
+tenant fields (§8.7). (`translate/tenant_inference.py`; the analyzer's OWL export leaves the
+block out, arango-schema-analyzer#132, so it is read from the mapping.)
 
 **Concrete example.** With this minimal mapping:
 
@@ -1689,6 +1711,7 @@ route's `X-Schema-Warnings-Count` is the count of the translation's
 | `W_SCHEMA_LOW_CONFIDENCE` | **Not built.** `metadata.confidence < 0.5`; the operator should review the mapping before relying on it for a production workload. |
 | `W_SCHEMA_DRIFT_STATS` | **Not built.** `/schema/status` detected a counts-fingerprint change since last refresh. Cardinality-aware planning may be stale. |
 | `W_SCHEMA_DRIFT_SHAPE` | **Not built.** `/schema/status` detected a shape-fingerprint change since last refresh. The mapping itself is stale; a re-acquire is recommended. |
+| `W_SCHEMA_TENANT_NOT_FILTERED` | The query reads a class the analyzer marked as holding tenants' rows, and they are not filtered by tenant: the request names no tenant, or the class has no single tenant field to filter on (§6.5.1, #335). Names the class; send `X-Tenant-Id`, or declare `phys:tenantField`. |
 | `W_SCHEMA_URI_INDEX_MISSING` | A union read checks a later member's rows for a copy in an earlier member by `_uri` (§6.1, #124), reads an attribute from every copy of a union row's IRI (§6.1, #147), or a `DESCRIBE <iri>` looks the IRI up in a collection (§6.1, #150), and the schema analysis shows that collection has no persistent, hash or skiplist index whose first field is `_uri`, so it is scanned once per row or per DESCRIBE. Names the collection; add the index, then refresh the analysis. Reported only from a mapping that lists indexes (the service's analysis, or an analyzer-written reverse CSI). |
 | `W_SCHEMA_GEO_INDEX_MISSING` | A `FILTER` requires a geo test an index could serve (§6.9.2), and the schema analysis shows the collection has no geo index on that one attribute, so every document is tested. Names the collection and the attribute; add the index with `geoJson: true`, then refresh the analysis. Reported from the same mappings as `W_SCHEMA_URI_INDEX_MISSING`. |
 
@@ -2503,7 +2526,7 @@ deferred / accepted (with rationale).
 | T1 | Session-token theft / replay | **S** | 1 | Token leaked from logs, browser storage, or proxy | Tokens are opaque and 256-bit random (`secrets.token_urlsafe(32)`), new for every connection; never logged (a log line carries a 12-hex SHA-256 prefix, and the access line redacts credentials); a session ends `SESSION_TTL_SECONDS` after its last use, and expired sessions are dropped; `X-Arango-Session` is preferred over `Authorization` to avoid platform-proxy rewriting; outside a control plane the UI keeps the token in memory only and never stores it (`ui/src/api/store.ts` `saveState`) | `tests/security/test_session_tokens.py`, `tests/security/test_no_body_in_logs.py::test_no_content_or_credential_reaches_the_log`, `tests/test_log_envelope.py::test_lines_in_a_request_carry_the_hashed_session_id_never_the_token`, `tests/test_platform_session.py::TestPlatformIdentity::test_rebinds_to_a_rotated_jwt` |
 | T2 | JWT replay against AOE-forwarded JWTs | **S** | 1, 4 | Captured upstream JWT replayed past expiry | The platform JWT is forwarded verbatim; python-arango refuses an expired token before using it, and the signature is left to the coordinator. A `Deprecation` header for stale JWTs is not planned (accepted below) | `tests/test_platform_session.py::TestPlatformConnect::test_unusable_token_is_a_401_not_a_crash`, `tests/test_platform_session.py::TestPlatformIdentity::test_an_unusable_rotated_token_is_refused_and_not_adopted`, `tests/test_platform_session.py::TestPlatformConnect::test_a_foreign_issuer_is_left_to_the_coordinator` |
 | T3 | SPARQL request tampering in transit | **T** | 1 | MITM on a non-TLS deploy | TLS terminates in front of the service, as §15.1 describes: at the platform coordinator on BYOC, at the operator's ingress elsewhere (§17.6). `ARANGO_SPARQL_PUBLIC_MODE=1` does not check that a request arrived over TLS (accepted below) | **Process:** the operator terminates TLS at ingress (§15.1, §17.6) |
-| T4 | Mapping-bundle tampering via `/mapping/import-owl` | **T** | 1 | Hostile OWL injects unintended `phys:*` annotations selecting wrong collections / leaking other tenants' data | Import needs a session, which uses the caller's own database user; the import is stateless: it returns a bundle and stores nothing. Mapped collection names are bound and field names quoted or refused (T13). Under a control plane, where every user reads with the deployment's credential, a project mapping that declares tenant fields is the only one a query is resolved in, and an ontology that adds to it is refused (§8.7, #299). Elsewhere a mapping reaches only what the caller's own database login can read, so it is not scoped to a tenant | `tests/test_control_plane_mapping.py::test_an_ontology_that_adds_to_the_projects_is_refused`, `tests/test_service_mapping_routes.py::test_import_requires_session`, `tests/security/test_no_aql_injection.py::test_a_mapped_collection_name_only_ever_reaches_aql_as_a_bind_variable` |
+| T4 | Mapping-bundle tampering via `/mapping/import-owl` | **T** | 1 | Hostile OWL injects unintended `phys:*` annotations selecting wrong collections / leaking other tenants' data | Import needs a session, which uses the caller's own database user; the import is stateless: it returns a bundle and stores nothing. Mapped collection names are bound and field names quoted or refused (T13). Under a control plane, where every user reads with the deployment's credential, a project mapping that declares tenant fields is the only one a query is resolved in, and an ontology that adds to it is refused (§8.7, #299); with no project mapping, a database whose analysis shows tenants is not queried at all (#335). Elsewhere a mapping reaches only what the caller's own database login can read, so it is not scoped to a tenant | `tests/test_control_plane_mapping.py::test_an_ontology_that_adds_to_the_projects_is_refused`, `tests/test_service_mapping_routes.py::test_import_requires_session`, `tests/security/test_no_aql_injection.py::test_a_mapped_collection_name_only_ever_reaches_aql_as_a_bind_variable` |
 | T5 | Audit / repudiation gap | **R** | 1 | User denies running query; no log trail | Per-request structured log with `endpoint`, `elapsed_ms`, `status`, `session_id` (12-hex SHA-256 prefix, §17.2) and `tenant` (when tenant logging is on, §17.2). **Process:** operators MUST persist these to comply with their own audit policy | `tests/test_log_envelope.py::test_json_mode_writes_one_json_object_per_line_with_the_envelope`, `tests/test_log_envelope.py::test_hash_session_token_is_the_first_12_hex_of_sha256`, `tests/test_log_envelope.py::test_tenant_identifiers_follow_the_switch` |
 | T6 | Schema disclosure via error leakage | **I** | 1 | Translator exception text echoes column / collection names | `_sanitize_error` redacts URLs, IPv4 addresses with or without a port, `key=value` credentials and `Authorization` values in every client-facing error, and request-validation 422s redact the input they echo. A host name with a port but no scheme, and an IPv6 address outside a URL, are not redacted. The client gets the sanitised message, also in `PUBLIC_MODE` (generic messages accepted below); the log records only the code and class | `tests/security/test_error_redaction.py` |
 | T7 | OWL bomb / exponential expansion in `/mapping/import-owl` | **D** | 1 | Hostile RDF/XML or Turtle that explodes during parse (entity expansion, exponential cardinality) | RDF/XML with a `DOCTYPE` or `ENTITY` declaration is refused before parsing (`translate/owl.py`), so no entity is expanded; Turtle and JSON-LD have no entities. `MAPPING_IMPORT_MAX_BYTES` (2,000,000; 413) caps the body and `MAPPING_IMPORT_MAX_TRIPLES` (200,000; 422) the parsed graph | `tests/translate/test_owl.py::test_billion_laughs_rdfxml_raises_owl_parse_error`, `tests/test_service_mapping_routes.py::test_import_rdfxml_owl_bomb_returns_422`, `tests/test_service_mapping_routes.py::test_byte_ceiling_returns_413`, `tests/test_service_mapping_routes.py::test_triple_cap_returns_422` |
@@ -2511,7 +2534,7 @@ deferred / accepted (with rationale).
 | T9 | NL prompt-injection escalating to harmful AQL | **E** | 4 | User natural-language input contains "ignore previous… DROP …" steering the LLM | The NL pipeline asks for **SPARQL** (not AQL), and the answer is parsed and translated through the same algebra walker as user-typed SPARQL: there is no path from prompt to AQL around the parser. An answer that is a SPARQL Update, a `SERVICE` call or AQL fails translation (422) and never runs | `tests/security/test_nl_safety.py` |
 | T10 | NL repair-loop blowup | **D** | 4 | Adversarial input keeps failing repair, exhausting LLM budget | Per-request `max_repairs` (default 2, at most 5: no request makes more than 6 LLM calls, §7.3), lowered for every request by the operator's `NL2SPARQL_MAX_REPAIRS_CAP` (Appendix A.6); per-client NL rate limit (§8.3); alert `SparqlLLMCostBudget` when an hour's spend passes `LLM_HOURLY_BUDGET_USD` (§9.7; it reports, and refuses nothing) | `tests/security/test_alert_rules.py::test_the_cost_alert_compares_spend_with_the_configured_budget`, `tests/nl2sparql/test_pipeline.py::TestRepairCap`, `tests/nl2sparql/test_pipeline.py::TestRepairLoopBudget`, `tests/test_service_nl_routes.py::test_nl_translate_cap_is_reported_on_a_422`, `tests/security/test_rate_limit_key.py::test_made_up_headers_cannot_buy_llm_calls_on_nl_translate`, `tests/security/test_forwarded_for.py::test_a_made_up_forwarded_for_from_an_untrusted_peer_does_not_buy_a_new_budget` |
 | T11 | SSRF via `/connect` to cloud metadata | **E** | 1, 2 | Untrusted client `/connect`-s to `http://169.254.169.254/…` | §8.4 SSRF guard: literal cloud-metadata hosts rejected in every mode (unless the operator allowlists that exact host), in any spelling the resolver reads without DNS; in `PUBLIC_MODE` private IPs also rejected; **no** DNS resolution is performed | `tests/security/test_ssrf_guard.py` |
-| T12 | Tenant-isolation bypass | **E** | 1, 2 | Client crafts SPARQL whose translated AQL reaches another tenant's collections | Tenant-scope filter (§6.5) is **emitted by the translator**, not by user input: there is no SPARQL path that suppresses it, and a tenant-scoped class with no tenant is refused (422). Under a control plane its value is the deployment's tenant, which the context is verified for, and a header naming another is refused (§8.7, #299); elsewhere it is the request's `X-Tenant-Id` (else `ARANGO_SPARQL_DEFAULT_TENANT`), narrowing what the caller's own database login can read (§6.5.1) | `tests/test_control_plane_tenant.py::test_a_header_naming_another_tenant_is_refused`, `tests/translate/test_tenant_commitment.py`, `tests/sparql_protocol/test_tenant.py::test_sparql_cross_tenant_join_returns_422`, `tests/sparql_protocol/test_tenant.py::test_sparql_without_tenant_for_scoped_class_returns_422`, `tests/integration/test_tenant_commitment_live.py::test_every_nested_read_is_held_to_the_callers_tenant` |
+| T12 | Tenant-isolation bypass | **E** | 1, 2 | Client crafts SPARQL whose translated AQL reaches another tenant's collections | Tenant-scope filter (§6.5) is **emitted by the translator**, not by user input: there is no SPARQL path that suppresses it, and a tenant-scoped class with no tenant is refused (422). Under a control plane its value is the deployment's tenant, which the context is verified for, and a header naming another is refused (§8.7, #299); there, an analysed schema that shows tenants, which carries no filter, is refused until the project has a mapping (#335); elsewhere it is the request's `X-Tenant-Id` (else `ARANGO_SPARQL_DEFAULT_TENANT`), narrowing what the caller's own database login can read (§6.5.1) | `tests/test_control_plane_tenant.py::test_a_header_naming_another_tenant_is_refused`, `tests/test_control_plane_analysis.py::test_an_analysis_that_shows_tenants_refuses_every_query_route`, `tests/translate/test_tenant_commitment.py`, `tests/sparql_protocol/test_tenant.py::test_sparql_cross_tenant_join_returns_422`, `tests/sparql_protocol/test_tenant.py::test_sparql_without_tenant_for_scoped_class_returns_422`, `tests/integration/test_tenant_commitment_live.py::test_every_nested_read_is_held_to_the_callers_tenant` |
 | T13 | SQL/AQL injection via parameter binding | **E** | 1, 2 | User supplies a value that escapes the `@bind` and lands as raw AQL | All values flow through `AqlQueryBuilder.bind(...)`, executed as python-arango bind variables; collection names are bound (`@@c…`); a mapped field name is written bare only when it is an identifier, else bound or backtick-quoted, and refused if it holds a backtick or backslash | `tests/security/test_no_aql_injection.py` |
 | T14 | Metrics exposure leaking PII | **I** | 5 | Tenant labels in Prometheus reveal tenant existence to anyone scraping | Metrics are served on their own port (`METRICS_PORT`, default 9090), never the API port, for in-cluster scrape only. The `tenant` label is off unless `METRICS_LABEL_TENANT=true`, and then holds at most 100 client-supplied values (the rest are `other`); no metric carries a session; `route` is the route template, never a raw path that could name a tenant (§9.5 as built) | `tests/security/test_metrics.py` |
 | T15 | Log exfiltration via `/explain` / `/profile` echoing query text | **I** | 1 | User triggers `/explain` then reads logs | Query bodies are NOT logged; only sizes (`sparql_len`, `aql_len`) and timing (§9.1) | `tests/security/test_no_body_in_logs.py` |
@@ -2631,7 +2654,8 @@ applies and the service is unchanged.
   `POST /schema/invalidate-cache` makes the next request read it again (the UI's Refresh
   schema button does not call it, so there it is at most that old); `/schema/status` reports
   nothing to rebuild; a forced re-analysis keeps it. A project with no such mapping, or one
-  that maps no class, is introspected as without a control plane. If the mapping cannot be read, a
+  that maps no class, is introspected as without a control plane, and may be refused a query
+  (below). If the mapping cannot be read, a
   session that has one keeps it, and one that has none answers 503.
 - **A project's tenant fields cannot be mapped away** (#299). When that mapping has a
   `phys:tenantField`, it is the only ontology a query is resolved in, whatever the request
@@ -2641,9 +2665,24 @@ applies and the service is unchanged.
   ignored; one that repeats the project's, or part of it, is accepted, since the page sends its
   editor's text with every query. A project whose mapping has no tenant field keeps ontology
   editing (`service/mapping.py`, asserted by `tests/test_control_plane_mapping.py`). Only a
-  mapping can name tenant fields: a schema read by analysis carries none (the analyzer's
-  `tenantScope` block is not read), so a project whose database holds several tenants' rows
-  needs one.
+  mapping can name tenant fields; what an analysis shows is the next rule.
+- **A project whose analysis shows tenants needs a mapping before it is queried** (#335). A
+  project with no mapping is queried through an analysis of its database. The analyzer marks
+  tenants by name (`tenantScope`, `metadata.tenantScopeReport`), which is evidence that
+  several tenants may share the database but not enough to filter by: a class reached only
+  through links has no field, and the field may name the project's own customers. So every
+  query route, `/sparql` and the plain-English ones included, refuses it (403
+  `E_PROJECT_MAPPING_REQUIRED`), judging the whole database whatever graph is selected. A
+  mapping with `phys:tenantField` filters; one without it says every row is the project's to
+  read. Until an analysis exists a query is a 503 `E_SCHEMA_UNAVAILABLE` with `Retry-After`,
+  never answered in the request's own ontology. The heuristic detector does not look for
+  tenants: `strategy=heuristic` is refused (403 `E_SCHEMA_STRATEGY_REFUSED`), a stored
+  heuristic schema is analysed again, and a deployment without the analyzer needs a mapping
+  for every project it queries. The schema can still be browsed
+  (`service/analysed_tenants.py`, asserted by `tests/test_control_plane_analysis.py`).
+  **Limit:** by default the analyzer sees tenants only when a class is named `Tenant`
+  (`SCHEMA_ANALYZER_TENANT_ROOT_NAMES` adds names). A database that several tenants share
+  under other names is not detected, and MUST be given a mapping.
 - **Questions are recorded.** Each question that runs (`/execute`, `/profile`, `/nl-execute`,
   `/sparql`) is recorded in the project's history through the SDK's `record` with `asked`:
   who asked comes from the context; the event carries the SPARQL that ran and, when the query
@@ -5274,7 +5313,7 @@ Terms are alphabetised; reference the section where each first appears.
 | **SOC 2** | American Institute of CPAs trust-services-criteria framework for service organisations. A compliance-mapping document is planned (§17.6), showing which controls our concrete commitments satisfy. |
 | **SSRF** | Server-Side Request Forgery — an attack class where the service is induced to make outbound requests to internal hosts on behalf of an attacker. The `/connect` SSRF guard mitigates this (§8.4, §8.6 T11). |
 | **STRIDE** | Microsoft-coined threat-classification taxonomy: **S**poofing, **T**ampering, **R**epudiation, **I**nformation disclosure, **D**enial of service, **E**levation of privilege. The §8.6 threat model is organised by STRIDE rows. |
-| **`tenantScope`** | Per-entity metadata block from the analyzer naming the tenant discriminator field. The translator inserts `FILTER doc.<tenantField> == @<tenantBind>` for every read of that entity. |
+| **`tenantScope`** | Per-entity metadata block from the analyzer naming the tenant discriminator field. When the request names a tenant, the translator inserts `FILTER doc.<tenantField> == @<tenantBind>` for every read of that entity; a field declared with `phys:tenantField` also refuses a request that names none (§6.5.1). |
 | **TCK** | Test Compatibility Kit — the openCypher equivalent of DAWG, used by the sister project `arango-cypher-py` |
 | **TopBraid Composer** | Commercial OWL editor by TopQuadrant — listed as the parity target for AOE's *own* built-in ontology editor (not as an `arango-sparql-py` direct target). Treated as a best-effort SPARQL client at v1.0; promoted to verified at v1.1. |
 | **WCAG 2.1 AA** | [W3C Web Content Accessibility Guidelines](https://www.w3.org/TR/WCAG21/) version 2.1, conformance level AA. The v1.0 UI accessibility commitment (§10.10). |
@@ -5331,7 +5370,7 @@ public mode off.**
 | --- | --- | --- | --- |
 | `ARANGO_SPARQL_PUBLIC_MODE` | `false` | no | Hosted multi-tenant posture — disables connect defaults, requires explicit `/connect` for every session (see §8.2) |
 | `ARANGO_SPARQL_CONNECT_ALLOWED_HOSTS` | empty | no | Comma-separated hosts that **skip** the `/connect` SSRF guard (§8.4), such as a private ArangoDB in `PUBLIC_MODE`. It does not restrict `/connect` to them |
-| `ARANGO_SPARQL_DEFAULT_TENANT` | empty | no | Tenant ID for a request without an `X-Tenant-Id` header (§6.5.1). Empty: no tenant, so a tenant-scoped class is refused. Not read under a control plane |
+| `ARANGO_SPARQL_DEFAULT_TENANT` | empty | no | Tenant ID for a request without an `X-Tenant-Id` header (§6.5.1). Empty: no tenant, so a class with a declared tenant field is refused, and one whose field an analysis inferred is read unfiltered with a warning. Not read under a control plane |
 | `ARANGO_SPARQL_ALLOW_HEURISTIC` | `true` | no | Whether the heuristic detector may stand in for an analyzer that is not installed (distinct from the startup gate `SCHEMA_ANALYZER_REQUIRED` in A.5). Forced `false` in `PUBLIC_MODE`. Today only `POST /schema/force-reacquire` obeys it; see §6.3.4. |
 | `MAPPING_IMPORT_MAX_BYTES` | `2000000` (≈ 2 MB) | no | OWL-bomb defence (§8.6 T7): byte ceiling on `/mapping/import-owl` request bodies. Exceeding returns 413. |
 | `MAPPING_IMPORT_MAX_TRIPLES` | `200000` | no | OWL-bomb defence (§8.6 T7): post-parse triple-count ceiling. Exceeding returns 422 `E_OWL_TOO_LARGE`. |

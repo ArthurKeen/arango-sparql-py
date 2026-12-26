@@ -81,8 +81,10 @@ from ...errors import (
 from ...translate.parser import parse_sparql
 from ...translate.resolver import SchemaResolver
 from .. import control_plane, metrics
+from ..analysed_tenants import rests_on_analysis
 from ..app import _PUBLIC_MODE, app
 from ..execution import execute_capped, materialise, query_timeout_seconds
+from ..mapping import with_inferred_tenants
 from ..models import _MAX_RESULT_DOCS
 from ..observability import log_endpoint_timing
 from ..protocol.negotiate import (
@@ -106,7 +108,7 @@ from ..security import (
     _translate_errors,
 )
 from ..tenant import resolve_tenant_id
-from .schema import _session_schema
+from .schema import _schema_without_tenants, _session_schema
 
 logger = _log.getLogger("arango_sparql.service.routes.protocol")
 
@@ -449,16 +451,19 @@ def _bearer_token(header_value: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _resolver_for_session(session: _Session) -> SchemaResolver:
+def _resolver_for_session(session: _Session, tenant_id: str | None = None) -> SchemaResolver:
     """Acquire (or pull from cache) the :class:`MappingBundle` for
     *session*'s database and wrap it in a :class:`SchemaResolver`.
 
     The schema advisories are the translation's (``schema_warnings`` of its
     result, #157): resolving the query's IRIs raises them. A failed acquisition
     raises ``HTTPException`` 503 with ``E_SCHEMA_UNAVAILABLE`` and
-    a ``Retry-After: 30`` header — see PRD §5.2 row 5.
+    a ``Retry-After: 30`` header — see PRD §5.2 row 5. Under a control plane
+    a project with no mapping may be refused instead (PRD §8.7, #335).
     """
 
+    if rests_on_analysis(session):
+        return SchemaResolver.from_mapping_bundle(_schema_without_tenants(session))
     try:
         bundle, _cache_hit, _warming = _session_schema(
             session,
@@ -510,7 +515,7 @@ def _resolver_for_session(session: _Session) -> SchemaResolver:
             headers={"Retry-After": "30"},
         )
 
-    return SchemaResolver.from_mapping_bundle(bundle)
+    return with_inferred_tenants(SchemaResolver.from_mapping_bundle(bundle), bundle, tenant_id)
 
 
 def _bundle_for_session(session: _Session):
@@ -765,12 +770,6 @@ def _execute_protocol_query(request: Request, query: str) -> Response:
     except HTTPException as exc:
         return _http_exception_to_flat_response(exc)
 
-    try:
-        resolver = _resolver_for_session(session)
-    except HTTPException as exc:
-        return _http_exception_to_flat_response(exc)
-
-    # 5) Translate — typed errors map to specific status codes.
     # Tenant context: prefer the request's ``X-Tenant-Id`` header, then
     # fall back to the env-default ``ARANGO_SPARQL_DEFAULT_TENANT`` for
     # dev / single-tenant deployments. Single-tenant ontologies (no
@@ -781,6 +780,12 @@ def _execute_protocol_query(request: Request, query: str) -> Response:
         tenant_id = resolve_tenant_id(request)
     except HTTPException as exc:
         return _http_exception_to_flat_response(exc)
+    try:
+        resolver = _resolver_for_session(session, tenant_id)
+    except HTTPException as exc:
+        return _http_exception_to_flat_response(exc)
+
+    # 5) Translate — typed errors map to specific status codes.
     try:
         # A SELECT's rows keep their boxed constants, which the serialiser
         # renders as their exact terms (#233 part 2, phase 2).
