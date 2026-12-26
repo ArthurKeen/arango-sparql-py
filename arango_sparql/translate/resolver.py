@@ -444,6 +444,11 @@ class SchemaResolver(AdvisoryLog):
     when the mapping records no indexes (a hand-written ontology or
     mapping): nothing is warned."""
 
+    class_advisories: dict[str, dict[str, Any]] = field(default_factory=dict)
+    """An advisory (``code``, ``message``, ``iri``) to report when a class is
+    resolved, by class IRI: what was learned about the class while the resolver
+    was built (:mod:`arango_sparql.translate.tenant_inference`)."""
+
     _class_cache: dict[str, ResolvedClass] = field(default_factory=dict)
     _property_cache: dict[str, ResolvedProperty] = field(default_factory=dict)
     _attribute_uri_map: dict[str, str] | None = field(default=None)
@@ -647,6 +652,9 @@ class SchemaResolver(AdvisoryLog):
             self._replay("class", key)
             return cached
         with self._capture("class", key):
+            advisory = self.class_advisories.get(key)
+            if advisory is not None:
+                self._warn_schema(**advisory)
             return self._resolve_class(iri)
 
     def _resolve_class(self, iri: URIRef | str) -> ResolvedClass:

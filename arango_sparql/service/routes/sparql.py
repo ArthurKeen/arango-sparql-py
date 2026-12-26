@@ -24,7 +24,7 @@ from ...translate.parser import parse_sparql
 from .. import metrics
 from ..app import app
 from ..execution import TRUNCATED_WARNING, execute_capped, materialise
-from ..mapping import _resolver_from_request
+from ..mapping import _resolver_from_request, with_inferred_tenants
 from ..models import (
     _MAX_RESULT_DOCS,
     GraphShape,
@@ -86,7 +86,7 @@ def _translation_refusals(endpoint: str, label: str, t0: float, sparql: str | No
         raise _typed_422(exc) from exc
 
 
-def _resolver_or_422(req: Any, *, analyzer_bundle: Any | None = None) -> Any:
+def _resolver_or_422(req: Any, *, analyzer_bundle: Any | None = None, tenant_id: str | None = None) -> Any:
     """Build a resolver from ``req``; map malformed-Turtle errors to 422.
 
     Centralised so every route that accepts an inline ontology renders
@@ -98,7 +98,8 @@ def _resolver_or_422(req: Any, *, analyzer_bundle: Any | None = None) -> Any:
     merged into the inline ontology (see :func:`_resolver_from_request`).
     """
     try:
-        return _resolver_from_request(req, analyzer_bundle=analyzer_bundle)
+        resolver = _resolver_from_request(req, analyzer_bundle=analyzer_bundle)
+        return with_inferred_tenants(resolver, analyzer_bundle, tenant_id)
     except HTTPException:
         raise  # a refusal with its own status and code, not a parse failure
     except Exception as exc:
@@ -168,8 +169,10 @@ def translate_endpoint(
         len(req.sparql) if req.sparql else 0,
         len(req.ontology_ttl) if req.ontology_ttl else 0,
     )
-    resolver = _resolver_or_422(req, analyzer_bundle=_analyzer_bundle_for_session(session))
     tenant_id = resolve_tenant_id(request)
+    resolver = _resolver_or_422(
+        req, analyzer_bundle=_analyzer_bundle_for_session(session), tenant_id=tenant_id
+    )
     t0 = time.perf_counter()
     with _translation_refusals("/translate", "translate", t0, req.sparql):
         result = _translate(
@@ -236,8 +239,10 @@ def execute_endpoint(
     into the inline ontology (inline annotations win) so an unannotated
     class resolves to its discovered collection rather than guessing.
     """
-    resolver = _resolver_or_422(req, analyzer_bundle=_analyzer_bundle_for_session(session))
     tenant_id = resolve_tenant_id(request)
+    resolver = _resolver_or_422(
+        req, analyzer_bundle=_analyzer_bundle_for_session(session), tenant_id=tenant_id
+    )
     sparql, graph = req.sparql, None
     if req.graph:
         widened = widen_projection(req.sparql)
@@ -361,8 +366,10 @@ def explain_endpoint(
     plan reflects the tenant-filtered AQL the operator would actually
     run.
     """
-    resolver = _resolver_or_422(req, analyzer_bundle=_analyzer_bundle_for_session(session))
     tenant_id = resolve_tenant_id(request)
+    resolver = _resolver_or_422(
+        req, analyzer_bundle=_analyzer_bundle_for_session(session), tenant_id=tenant_id
+    )
     t_translate = time.perf_counter()
     with _translation_refusals("/explain", "explain translate", t_translate, req.sparql):
         transpiled = _translate(
@@ -422,8 +429,10 @@ def profile_endpoint(
     the ``X-Tenant-Id`` header (PRD §6.5.1) so the profiled AQL is the
     tenant-scoped query the operator would actually run.
     """
-    resolver = _resolver_or_422(req, analyzer_bundle=_analyzer_bundle_for_session(session))
     tenant_id = resolve_tenant_id(request)
+    resolver = _resolver_or_422(
+        req, analyzer_bundle=_analyzer_bundle_for_session(session), tenant_id=tenant_id
+    )
     t_translate = time.perf_counter()
     with _translation_refusals("/profile", "profile translate", t_translate, req.sparql):
         transpiled = _translate(

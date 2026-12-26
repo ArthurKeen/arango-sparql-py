@@ -61,6 +61,8 @@ from ..translate.resolver import (
     local_name,
     triples_tables,
 )
+from ..translate.tenant_inference import apply_inferred_tenants
+from . import control_plane
 
 # ---------------------------------------------------------------------------
 # Analyzer-bundle merge (enrich the inline ontology with discovered mapping)
@@ -230,6 +232,19 @@ def _refuse_additions(asked: Graph, project: Graph) -> None:
             "code": "E_ONTOLOGY_NOT_PROJECTS",
         },
     )
+
+
+def with_inferred_tenants(
+    resolver: SchemaResolver, bundle: MappingBundle | None, tenant_id: str | None
+) -> SchemaResolver:
+    """*resolver*, reading the tenant fields the analysis found (PRD §6.5.1, #335).
+
+    Not under a control plane: every user there reads with the deployment's
+    credential, so rows are held to a tenant only by the project's mapping
+    (§8.7), never by an inference."""
+    if not control_plane.mode():
+        apply_inferred_tenants(resolver, bundle, tenant_id)
+    return resolver
 
 
 def _resolver_from_request(req: Any, *, analyzer_bundle: MappingBundle | None = None) -> SchemaResolver:

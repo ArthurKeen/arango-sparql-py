@@ -83,6 +83,7 @@ from ...translate.resolver import SchemaResolver
 from .. import control_plane, metrics
 from ..app import _PUBLIC_MODE, app
 from ..execution import execute_capped, materialise, query_timeout_seconds
+from ..mapping import with_inferred_tenants
 from ..models import _MAX_RESULT_DOCS
 from ..observability import log_endpoint_timing
 from ..protocol.negotiate import (
@@ -449,7 +450,7 @@ def _bearer_token(header_value: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _resolver_for_session(session: _Session) -> SchemaResolver:
+def _resolver_for_session(session: _Session, tenant_id: str | None = None) -> SchemaResolver:
     """Acquire (or pull from cache) the :class:`MappingBundle` for
     *session*'s database and wrap it in a :class:`SchemaResolver`.
 
@@ -510,7 +511,7 @@ def _resolver_for_session(session: _Session) -> SchemaResolver:
             headers={"Retry-After": "30"},
         )
 
-    return SchemaResolver.from_mapping_bundle(bundle)
+    return with_inferred_tenants(SchemaResolver.from_mapping_bundle(bundle), bundle, tenant_id)
 
 
 def _bundle_for_session(session: _Session):
@@ -765,12 +766,6 @@ def _execute_protocol_query(request: Request, query: str) -> Response:
     except HTTPException as exc:
         return _http_exception_to_flat_response(exc)
 
-    try:
-        resolver = _resolver_for_session(session)
-    except HTTPException as exc:
-        return _http_exception_to_flat_response(exc)
-
-    # 5) Translate — typed errors map to specific status codes.
     # Tenant context: prefer the request's ``X-Tenant-Id`` header, then
     # fall back to the env-default ``ARANGO_SPARQL_DEFAULT_TENANT`` for
     # dev / single-tenant deployments. Single-tenant ontologies (no
@@ -781,6 +776,12 @@ def _execute_protocol_query(request: Request, query: str) -> Response:
         tenant_id = resolve_tenant_id(request)
     except HTTPException as exc:
         return _http_exception_to_flat_response(exc)
+    try:
+        resolver = _resolver_for_session(session, tenant_id)
+    except HTTPException as exc:
+        return _http_exception_to_flat_response(exc)
+
+    # 5) Translate — typed errors map to specific status codes.
     try:
         # A SELECT's rows keep their boxed constants, which the serialiser
         # renders as their exact terms (#233 part 2, phase 2).
