@@ -21,6 +21,8 @@ from starlette.routing import Mount
 
 import arango_sparql.service as svc
 from arango_sparql.service import _sessions, app, control_plane
+from arango_sparql.service.routes import schema as schema_routes
+from arango_sparql.translate.mapping import mapping_from_wire_dict
 
 TENANT = "acme"
 SOURCE = "warehouse"
@@ -413,13 +415,17 @@ def test_a_projects_mapping_is_the_sessions_schema(governed, client) -> None:
     assert body["mapping"]["source"]["kind"] == "imported_owl"
     names = {e["name"] for e in body["mapping"]["conceptualSchema"]["entities"]}
     assert names == {"Loan", "Member"}  # for the NL prompt and the editor
-    # positive control: without a mapping, the same IRIs are not the project's
+    # positive control: without a mapping, the same IRIs are not the project's. The project is
+    # then asked through an analysis, which must exist first (#335).
     governed.mappings.clear()
     _sessions.clear()
+    analysis = {"physicalMapping": {"entities": {}, "relationships": {}}, "source": {"kind": "analyzer"}}
+    schema_routes._resolve_schema_cache().put("library", mapping_from_wire_dict(analysis))
     r = client.post(
         "/translate", json=_sparql("SELECT ?l WHERE { ?l a :Loan }"), headers=_bearer("tok-alice")
     )
     assert r.status_code == 422 and r.json()["detail"]["code"] == "E_SCHEMA_RESOLVE"
+    schema_routes._reset_cache()
 
 
 def test_a_question_without_an_ontology_is_asked_in_the_projects(governed, client) -> None:

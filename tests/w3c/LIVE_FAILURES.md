@@ -4,10 +4,10 @@
 
 ## Baseline
 
-- Commit: `2a0e62ab579167ce0ca016697039a1f52aee2fd2`
+- Commit: `da7efbb021e96631311580bf522ac3a39be93596`
 - Storage profile: `document_edge`
-- Passing: `135/191`
-- Xfailed: `56`
+- Passing: `137/191`
+- Xfailed: `54`
 
 ## Label summary
 
@@ -16,16 +16,15 @@
 | needs inference | 18 |
 | language tags lost | 9 |
 | text stored the wrong way | 2 |
-| genuine bug | 27 |
+| genuine bug | 25 |
 | genuine bug (harness) | 11 |
-| genuine bug (translator) | 16 |
+| genuine bug (translator) | 14 |
 
 ## Classified failures
 
 | Test ID | Label | Diagnosis |
 | ------- | ----- | --------- |
 | `bind/bind07` | genuine bug (translator) | The translator evaluates UNION inside the outer FOR, so each inner BIND incorrectly sees outer ?o and binds ?z. |
-| `bind/bind10` | genuine bug (translator) | The translator exposes the outer BIND value ?z inside the nested group FILTER even though ?z is not in scope there. |
 | `construct/constructwhere04` | genuine bug (harness) | The live harness does not load the query-level FROM <data.ttl> dataset, so the CONSTRUCT runs over an empty collection. |
 | `entailment/lang` | language tags lost | The loader flattens the explicit language-tagged literal, so the query cannot match its @en language tag. |
 | `entailment/paper-sparqldl-Q1` | needs inference | The expected ConferencePaper binding follows from the declared OWL restriction rather than an explicit matching triple. |
@@ -70,7 +69,6 @@
 | `project-expression/projexp05` | genuine bug (translator) | The resolver and translator choose only the edge mapping for the mixed literal and IRI predicate, omitting the stored numeric value and typing the IRI as xsd:string. |
 | `property-path/pp07` | genuine bug (harness) | The live harness does not load the manifest's qt:graphData file, so the named graph containing the two-step path is empty. |
 | `property-path/pp10` | genuine bug (translator) | The translator implements the negated property set with attribute scans only, so it misses the allowed ex:p3 object-property edge. |
-| `property-path/pp16` | genuine bug (translator) | The translator seeds zero-length paths only from document URIs, omitting the explicit literal node "test" from the graph's term set. |
 | `property-path/pp34` | genuine bug (harness) | The live harness does not load any manifest qt:graphData files, so the selected named graph and its zero-or-more path are empty. |
 | `property-path/pp35` | genuine bug (harness) | The live harness does not load any manifest qt:graphData files, so the variable named graph path has no data to match. |
 | `subquery/subquery01` | genuine bug (harness) | The live harness does not load the manifest's qt:graphData file, so the named graph surrounding the subquery is empty. |

@@ -213,8 +213,10 @@ def _inline_conditional_add(visitor: AlgebraVisitor, p2: Any) -> bool:
 class _Body:
     """The optional side translated once by a child visitor (:func:`_translate_body`)."""
 
-    def __init__(self, aql: str, values: dict[str, str]) -> None:
+    def __init__(self, aql: str, values: dict[str, str], date_shifts: set[str]) -> None:
         self.aql = aql
+        #: Those of ``values`` that are shifted dates (#337).
+        self.date_shifts = date_shifts
         #: Variable → the body's AQL for it, for each variable it returns.
         self.values = values
 
@@ -257,6 +259,8 @@ def _translate_body(
     child.state.hidden_outer_unbound = visitor.state.hidden_outer_unbound | (
         set(hidden) & visitor.state.maybe_unbound
     )
+    # The body binds a group-scoped variable itself, maybe to no date (#337).
+    child.state.date_shift_vars -= hide
     child.visit(node.p2)
     for name, target in compare.items():
         if name in child.state.var_to_expr:
@@ -289,7 +293,7 @@ def _translate_body(
         # per match (SPARQL multiset semantics), so count matches.
         child.builder.return_scalar("1")
     inner_aql = visitor.builder.absorb_child(child.builder)
-    return _Body(indent_aql(inner_aql), values)
+    return _Body(indent_aql(inner_aql), values, child.state.date_shift_vars & set(values))
 
 
 def emit_optional_subquery(visitor: AlgebraVisitor, node: Any, loose: dict[str, str] | None = None) -> None:
@@ -375,6 +379,7 @@ def emit_optional_subquery(visitor: AlgebraVisitor, node: Any, loose: dict[str, 
     for name in new_vars:
         state.var_to_expr[name] = attribute_ref(row_alias, name)
         state.maybe_unbound.add(name)
+    state.date_shift_vars |= matches.date_shifts & set(new_vars)
     for name in filled:
         # Unchanged where it was bound; the body's value where it was not;
         # still unbound on the padded row.

@@ -39,8 +39,10 @@ globs:
   manually; ask the builder for a fresh alias.
 
 ## OWL / schema mapping
-- Load the ontology produced by `arango-schema-mapper` into a single
-  `rdflib.Graph` at app startup; cache by ontology hash.
+- The mapping is a `MappingBundle` / CSI from `arango-schema-analyzer`, or the
+  OWL/Turtle a caller supplies. Acquisition and its caches (in memory and
+  persistent) live in `arango_sparql/schema/`; `service/mapping.py` turns a
+  request's mapping into a resolver.
 - URI → physical collection/edge/property resolution goes through one
   `SchemaResolver` class. SPARQL visitors call the resolver; they never
   reach into the graph directly.
@@ -56,8 +58,9 @@ globs:
   fields use `Field(..., max_length=_MAX_*)`.
 - `security.py` collects sessions, rate limit, SSRF guard, error redaction,
   pydantic 422 handler.
-- `routes/` — one module per resource: `sparql.py`, `nl.py`, `schema.py`,
-  `owl.py`, `connect.py`, `health.py`. Each route uses
+- `routes/` — one module per resource: `protocol.py` (`/sparql`),
+  `sparql.py`, `nl.py`, `schema.py`, `mapping.py` (OWL import/export),
+  `connect.py`, `examples.py`, `control_plane.py`, `health.py`. Each route uses
   `Depends(_check_compute_rate_limit)` and `Depends(_get_session)` exactly
   like the Cypher service.
 - `mapping.py` adapts incoming JSON mapping payloads to the in-memory

@@ -58,7 +58,7 @@ from ...translate.owl import (
     mapping_to_turtle,
     owl_graph_view,
 )
-from .. import control_plane, metrics, schema_warm
+from .. import analysed_tenants, control_plane, metrics, schema_warm
 from ..app import app
 from ..models import (
     OwlSchemaResponse,
@@ -286,6 +286,19 @@ def _strategy_or_422(value: str) -> Strategy:
             detail={
                 "error": (f"strategy must be 'auto', 'analyzer', or 'heuristic', got {value!r}"),
                 "code": "E_SCHEMA_STRATEGY_INVALID",
+            },
+        )
+    if value == "heuristic" and control_plane.mode():
+        # It looks for no tenants, and its result is what every session on the
+        # database would then be served (PRD §8.7, #335).
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "error": (
+                    "The heuristic strategy is not available under a control plane: it does not look for "
+                    "tenants' rows. Use 'auto' or 'analyzer'."
+                ),
+                "code": "E_SCHEMA_STRATEGY_REFUSED",
             },
         )
     return value  # type: ignore[return-value]
@@ -563,6 +576,35 @@ def _session_schema(
         graph_name=getattr(session, "graph_name", None),
         force=force,
     )
+
+
+def _schema_without_tenants(session: Any) -> MappingBundle:
+    """The schema *session* queries when nothing but an analysis says whose the
+    rows are (:func:`.analysed_tenants.rests_on_analysis`), or the refusal.
+
+    The whole database's analysis is judged, not the session's graph: a graph
+    can leave out the tenant class while its other classes keep the rows. The
+    bundle judged is the one returned, so no refresh comes between. Every
+    failure is a 503: without an analysis nothing shows the rows may be read.
+    """
+    db = session.db
+
+    def reanalyse() -> None:
+        schema_warm.schedule_warm(background_database(session))
+
+    try:
+        bundle, _hit, _warming = _read_or_warm(
+            db, strategy="auto", background_db=lambda: background_database(session)
+        )
+        judged = analysed_tenants.require_no_tenants(
+            bundle, analyzer_installed=analyzer_available(), reanalyse=reanalyse
+        )
+        return _scoped(db, judged, getattr(session, "graph_name", None))
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.warning("schema unavailable, so the query is refused: %s", type(exc).__name__)
+        raise analysed_tenants.not_ready(_sanitize_error(f"Schema acquisition failed: {exc}")) from exc
 
 
 def _pending_warning(warming: bool) -> dict[str, Any]:

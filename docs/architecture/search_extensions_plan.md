@@ -58,7 +58,6 @@ becomes a live regression test.
 | F15 | ArangoDB answers null for a ring that is open or crosses itself, so the query comes back empty; it accepts latitude 91. An edge from 179° to -179° is 2° wide to ArangoDB and 358° to `pyoxigraph` | Check constants when translating, and refuse all three |
 | F16 | `GEO_INTERSECTS` between points and lines is false for a point on the line, and with an index the whole query fails (HTTP 501) | `sfIntersects` takes only polygon constants, which worked against every stored type |
 | F17 | `NOT GEO_CONTAINS(p, null)` is true. A geo index serves `GEO_CONTAINS(const, d.loc)` and `GEO_INTERSECTS(const, d.loc)` as `FILTER` conjuncts, but not `GEO_CONTAINS(d.loc, const)`, nor a containment test read through a `LET` | Null-test the result under negation, but only as F23 says; constant first; `sfContains` has no index |
-
 | F18 | **Some bad polygons get a wrong answer, not null.** A point in both of two nested polygons of a `MULTIPOLYGON` is reported outside, and a hole inside a hole is reported inside | Refuse polygons that overlap and holes inside holes |
 | F19 | A thin ring with long edges can be counter-clockwise on a flat map and clockwise on the sphere. The usual shoelace test then turns it inside out | Judge the direction on the sphere |
 | F20 | ArangoDB takes a pole written with two longitudes for two points, and answers null for rings that meet there | Write one longitude per pole |
@@ -194,7 +193,7 @@ WP-EXT-ED-VOCAB, WP-EXT-ED-CORE, WP-EXT-ED-UI.
 WP-EXT-CATALOG. Phase 4 needs Phase 0 and the catalog. Phase 5 follows whichever
 predicates have shipped. This matches ADR-0013's order: text, then geo, then vector.
 
-**Size limits.** `visitor.py` is 4,888 lines against a 1,500-line cap, so new logic
+**Size limits.** `visitor.py` is about 4,900 lines against a 1,500-line cap, so new logic
 goes in new modules and the visitor only gains dispatch calls.
 
 ---
@@ -274,7 +273,7 @@ Per *fix upstream, don't fork*, detection belongs to the analyzer.
 | `arango-schema-analyzer` | `geometry` and `embedding` keys on a property mapping, detected from indexes; `geoJson` on each geo index entry (F25), and in the shape fingerprint, which today misses an index replaced by one with another flag | Issue #45, **open**; `schema/acquire.py` fills in the flag until then |
 | `arango-schema-analyzer` | ArangoSearch views: view, analyzer, indexed fields | **Not covered by #45**; file an issue |
 | `arango-query-core` | `HostExtensions` for the prompt | Shipped, in 0.3.1 |
-| `arango-query-core` | `geometry`: checked WKT and GeoJSON constants | Shipped in 0.3.2 |
+| `arango-query-core` | `geometry`: checked WKT and GeoJSON constants | Shipped in 0.3.2 (2026-12-26, arango-query-core #48), the floor here |
 | CDF | Adopt vocabulary v2; register `cdf:nearText` | After our release; CDF's vector work also waits on its ADR-0012 |
 
 CSI property mappings are strict: our reader refuses unknown keys. So **our reader
@@ -289,7 +288,7 @@ there, with its own spec text and tests; this table keeps the two projects in st
 
 | WP | Change in `arango-cypher-py` | Done when |
 | --- | --- | --- |
-| **WP-CY-DATA** | The field service fixture and its questions, asked in Cypher. A server with `--vector-index` in its CI | Every question runs live; those that fail today are marked as expected failures, not left out |
+| **WP-CY-DATA** ✅ | The field service fixture and its questions, asked in Cypher. A server with `--vector-index` in its CI | Every question runs live; those that fail today are marked as expected failures, not left out |
 | **WP-CY-GEO** | Constants and parameters of `arango.geo_*` go through `normalize_geojson`; `arango.geo_wkt('…')` reads WKT; distance only between points; negation as in F23; no index form inside another loop (F24), nor where an index lacks `geoJson: true` (F25) | G1–G8 answer as in SPARQL; a clockwise polygon parameter gives the same answer; the plan uses the geo index |
 | **WP-CY-TEXT** | `CALL arango.search_text('Ticket', 'body', 'late delivery', 10) YIELD node, score` | T1–T6 answer as in SPARQL; label and tenant restrict the search before the limit |
 | **WP-CY-VEC** | `CALL arango.search_vector('Ticket', 'body', $vector, 20) YIELD node, score` | V1–V4 answer as in SPARQL; the score is bound once (F1) and filters are merged (F2) |
@@ -306,7 +305,7 @@ of searchable properties (WP-EXT-CATALOG) is the next candidate: both translator
 both prompts read the same facts, so design it there. Each translator keeps its own AQL
 emission, because the surrounding query differs.
 
-**Order.** WP-CY-DATA needs nothing. WP-CY-GEO can start once `geometry` is released. WP-CY-TEXT and
+**Order.** WP-CY-DATA is merged (arango-cypher #150). WP-CY-GEO can start: `geometry` is released. WP-CY-TEXT and
 WP-CY-VEC follow WP-EXT-CATALOG.
 
 ---

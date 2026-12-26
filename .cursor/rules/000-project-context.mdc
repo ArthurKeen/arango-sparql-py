@@ -39,8 +39,9 @@ into `references/`:
 - `references/arango-sparql/` — the legacy Foxx service whose SPARQL→AQL
   translation semantics are being ported (read-only source of truth for
   query translation behavior).
-- `references/arango-schema-mapper/` — generates the OWL/Turtle ontology
-  this service consumes for URI→collection resolution.
+- `references/arango-schema-analyzer/` — reads a database and produces the
+  `MappingBundle` / CSI mapping this service consumes for URI→collection
+  resolution (OWL/Turtle is one of its exports).
 
 ## Directory anchors
 

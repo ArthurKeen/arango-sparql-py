@@ -13,12 +13,9 @@ Per ``.cursor/rules/300-nl2sparql.mdc``:
   provider-side prefix cache keeps hitting.
 
 Mirror of ``arango_cypher.nl2cypher._core.PromptBuilder`` adapted for
-SPARQL. The Cypher project's BM25 few-shot index, tenant guardrails,
-and entity-resolution hooks are deliberately out of scope for this
-bootstrap module — the rule file lists them as future submodules
-(``fewshot.py``, ``tenant_guardrail.py``, …) to be added when the
-deterministic translator is far enough along to validate the LLM's
-output against a real schema.
+SPARQL. Few-shot examples and grounding are not built here: the shared
+engine (``arango_query_core.nl``) retrieves them through this package's
+adapters (``engine_adapter.py``, ``adapter.py``).
 """
 
 from __future__ import annotations
