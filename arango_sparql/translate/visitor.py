@@ -217,7 +217,9 @@ class _BindingState:
     date_shift_vars: set[str] = field(default_factory=set)
     """SPARQL variables bound to ``date ± duration`` (a BIND of one): their
     lexical form keeps the input's zone, so they compare, sort and aggregate
-    by instant (:mod:`date_arithmetic`, #123)."""
+    by instant (:mod:`date_arithmetic`, #123). A nested scope inherits the
+    marks of the variables it is seeded with, and hands back those of the
+    variables it binds (#337)."""
     group_own: dict[int, dict[str, str]] = field(default_factory=dict)
     """A group-scoped OPTIONAL (#194), by its algebra node's ``id``: the
     value each group-scoped variable has from the group itself, without the
@@ -342,11 +344,10 @@ class _BindingState:
         commitment (shared, so what either side does the other sees), and
         the tenant bind the parent already minted.
 
-        Every child visitor calls this — ``union_paths._spawn_child`` (UNION
-        arms, OPTIONAL subqueries, mixed-store arms), the MINUS / EXISTS
-        probe and the sub-select — whatever scope state it then copies or
-        leaves out (#211: the probe and the sub-select had left the tenant
-        commitment out, and a copied one never reached the parent).
+        Called by :meth:`AlgebraVisitor.new_child`, which makes every child
+        visitor, whatever scope state its caller then copies or leaves out
+        (#211: the probe and the sub-select had left the tenant commitment
+        out, and a copied one never reached the parent).
         """
         child.counters = self.counters
         child.tenant = self.tenant
@@ -434,6 +435,44 @@ class AlgebraVisitor:
     _named_operands: dict[int, str] = field(default_factory=dict, repr=False)
     """While a strict builtin is emitted (:meth:`_strict_call`): the AQL name
     given to each of its arguments that can be null, by ``id`` of the node."""
+
+    # ------------------------------------------------------------------
+    # Nested scopes
+    # ------------------------------------------------------------------
+    def new_child(self, *, explicit_projection: list[Variable] | None = None) -> AlgebraVisitor:
+        """A visitor for a scope nested in this one, on a child builder.
+
+        The one place a child is made: UNION arms, OPTIONAL bodies and
+        mixed-store arms (``union_paths._spawn_child``), the MINUS / EXISTS
+        probes and the sub-select. It passes what holds in any scope: the
+        query's own state (:meth:`_BindingState.share_query_state`), and
+        where each constant subject a type pattern placed is stored, since an
+        IRI is the same resource everywhere (#338: only the probes passed
+        that, so an arm read ``<x>`` from the default collection). What
+        depends on the scope, the variables above all, is the caller's.
+
+        ``tests/translate/test_child_scope_state.py`` lists what a child does
+        with each :class:`_BindingState` field, and fails on one it does not
+        know.
+        """
+        child = AlgebraVisitor(
+            builder=self.builder.create_child(),
+            resolver=self.resolver,
+            tenant_id=self.tenant_id,
+            base_iri=self.base_iri,
+            explicit_projection=explicit_projection,
+            # Whether a union in the child may keep one row per IRI (#147, #148).
+            query_triples=self.query_triples,
+            describe_resources=self.describe_resources,
+        )
+        self.state.share_query_state(child.state)
+        child.state.const_subject_rpt_class = dict(self.state.const_subject_rpt_class)
+        # Homes are keyed by variable name or IRI. A variable name has no
+        # colon and an absolute IRI has one; a relative IRI is left out.
+        child.state.outer_subject_homes = {
+            subject: home for subject, home in self._subject_homes().items() if ":" in subject
+        }
+        return child
 
     # ------------------------------------------------------------------
     # Dispatch
@@ -1505,6 +1544,8 @@ class AlgebraVisitor:
                 keys.append((key_alias, group_key_expr(sparql_var)))
                 key_alias_by_var[sparql_var] = key_alias
             sample_remap[str(agg.res)] = key_alias
+            if sparql_var in self.state.date_shift_vars:
+                self.state.date_shift_vars.add(str(agg.res))
             # Also rebind the user-facing var: post-COLLECT it must
             # reference the COLLECT key alias, not the (now out-of-scope)
             # FOR alias's attribute.
@@ -1540,6 +1581,11 @@ class AlgebraVisitor:
             agg_var = str(agg.res)
             distinct = agg.distinct == "DISTINCT"
             agg_alias = self.builder.fresh_alias(prefix="agg")
+            if agg.name in ("Aggregate_Min", "Aggregate_Max", "Aggregate_Sample") and self._is_date_valued(
+                agg.vars
+            ):
+                # One of the shifted dates itself, so it compares as they do (#337).
+                self.state.date_shift_vars.add(agg_var)
 
             if is_count_shorthand:
                 count_into = agg_alias

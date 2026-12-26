@@ -46,6 +46,7 @@ them via the ``ToMultiSet`` wrapper and we honour that.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import TYPE_CHECKING, Any
 
 from rdflib import Literal, URIRef, Variable
@@ -150,28 +151,13 @@ def _emit_subselect(
         # shape; defer rather than ship empty-row semantics.
         raise UnsupportedSparqlError("sub-SELECT with empty projection list is not supported")
 
-    # Local import to avoid circular dependency at module import
-    # time — :mod:`visitor` already imports this module.
-    from .visitor import AlgebraVisitor
-
-    child_builder = visitor.builder.create_child()
-    child_visitor = AlgebraVisitor(
-        builder=child_builder,
-        resolver=visitor.resolver,
-        tenant_id=visitor.tenant_id,
-        base_iri=visitor.base_iri,
-        explicit_projection=list(inner_pv),
-        # Whether a union in the sub-select may keep one row per IRI (#148).
-        query_triples=visitor.query_triples,
-        describe_resources=visitor.describe_resources,
-    )
-    # Per-query state: sigil counters and the tenant commitment (#211); the
-    # sub-select's own scope stays its own.
-    visitor.state.share_query_state(child_visitor.state)
+    # The query's state (#211) and its placed constants come with the child;
+    # the sub-select's variables are its own.
+    child_visitor = visitor.new_child(explicit_projection=list(inner_pv))
     graph_column = _inherit_graph_scope(visitor, child_visitor, inner)
     child_visitor.visit(inner)
 
-    inner_aql = visitor.builder.absorb_child(child_builder)
+    inner_aql = visitor.builder.absorb_child(child_visitor.builder)
 
     row_alias = visitor.builder.fresh_alias(prefix="row")
     visitor.builder.for_subquery(row_alias, inner_aql)
@@ -183,6 +169,7 @@ def _emit_subselect(
         row_alias,
         [str(v) for v in inner_pv],
         unbound={str(v) for v in inner_pv if str(v) in child_visitor.state.maybe_unbound},
+        date_shifts=child_visitor.state.date_shift_vars,
     )
     if graph_column is not None:
         # The graph each row came from is the GRAPH variable's value (#195).
@@ -431,6 +418,7 @@ def _bind_outer_scope(
     *,
     unbound: set[str],
     fields: dict[str, str] | None = None,
+    date_shifts: Collection[str] = (),
 ) -> None:
     """Bind ``<row>.<var>`` into the outer ``var_to_expr`` for each var.
 
@@ -452,12 +440,17 @@ def _bind_outer_scope(
 
     ``fields`` names the row field a variable is read from when it is not
     the variable's own name (a sub-select's graph column, #195).
+
+    ``date_shifts`` names the row's variables that are shifted dates, which
+    compare by instant outside too (#337).
     """
     for var_name in var_names:
         new_expr = attribute_ref(row_alias, (fields or {}).get(var_name, var_name))
         existing = visitor.state.var_to_expr.get(var_name)
         if existing is None:
             visitor.state.var_to_expr[var_name] = new_expr
+            if var_name in date_shifts:
+                visitor.state.date_shift_vars.add(var_name)
             if var_name in unbound:
                 visitor.state.maybe_unbound.add(var_name)
             continue

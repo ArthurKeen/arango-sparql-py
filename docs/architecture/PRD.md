@@ -600,6 +600,10 @@ two classes, the W3C loader's copies, one document per named graph), and the
 index serves it instead of a class scan per row. Known limit:
 a constant subject is still looked up in the default collection, not in the
 collection its `_id` names; and `isIRI()` is false for an `_id` identity.
+A constant subject given a type (`<x> a :Company`) is read where that class is
+stored, inside a UNION arm, an OPTIONAL, a MINUS, an EXISTS or a sub-SELECT as
+in the pattern that types it (#338; `AlgebraVisitor.new_child`, which makes the
+visitor of every nested scope).
 
 **Subjects without a type pattern.** SPARQL over a property graph rarely names
 every subject's class (LDBC writes `?m :hasCreator ?p`), so the predicate
@@ -3829,7 +3833,11 @@ elsewhere name them in that row's **Asserted by** cell.
   canonical. A comparison with a shifted date compares instants
   (`DATE_TIMESTAMP`, read only after a shape test, so a non-date is null
   without a warning), never strings; so do ORDER BY and MIN / MAX of one,
-  or of a variable BIND bound to one. A literal of another type (a plain
+  or of a variable BIND bound to one, on either side of a UNION, OPTIONAL,
+  MINUS, EXISTS or sub-SELECT (#337;
+  `tests/integration/test_child_scope_live.py`). A UNION variable counts as
+  one only when every arm that binds it binds a shifted date, since another
+  arm's value may be no date. A literal of another type (a plain
   string, a number) is never a shifted date's equal: `!=` holds, every
   other operator is an error. A day the month does not have, or a result
   outside ArangoDB's years 0–9999, is unbound; `24:00:00` is the next day.

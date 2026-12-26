@@ -239,18 +239,8 @@ def _emit_apart_probe(visitor: AlgebraVisitor, pattern: Any, shared: set[str]) -
     evaluated per row it took 14 s on 12,000 PG documents where main took
     0.02 s (review of #227).
     """
-    from .visitor import AlgebraVisitor
-
-    child_builder = visitor.builder.create_child()
-    child = AlgebraVisitor(
-        builder=child_builder,
-        resolver=visitor.resolver,
-        tenant_id=visitor.tenant_id,
-        base_iri=visitor.base_iri,
-        query_triples=visitor.query_triples,
-        describe_resources=visitor.describe_resources,
-    )
-    child.state.const_subject_rpt_class = dict(visitor.state.const_subject_rpt_class)
+    child = visitor.new_child()
+    child_builder = child.builder
     # Inside EXISTS the outer row's variables are bound in the body too
     # (see ``emit_minus``); such a body reads the outer row and stays per row.
     child.state.var_to_expr = {
@@ -259,11 +249,11 @@ def _emit_apart_probe(visitor: AlgebraVisitor, pattern: Any, shared: set[str]) -
         if name in visitor.state.var_to_expr
     }
     child.state.substituted = set(child.state.var_to_expr)
+    child.state.date_shift_vars = visitor.state.date_shift_vars & child.state.substituted  # #337
     # Matched in the scope's graph, as any probe is (§18.6, #195).
     child.state.graph_scope = list(visitor.state.graph_scope)
     # An outer-typed subject is read from its class here too, as in any probe (#90).
     child.state.outer_subject_homes = visitor._subject_homes()
-    visitor.state.share_query_state(child.state)
     child.visit(pattern)
     names = sorted(name for name in shared if name in child.state.var_to_expr)
     if not names:
@@ -386,24 +376,15 @@ def _translate_probe(
     Carried over: ``var_to_rpt_class`` and ``const_subject_rpt_class``,
     so a probe triple on an outer triples-table (RPT) subject reads the
     table rather than a document collection (#190). Shared with the outer
-    query (:meth:`_BindingState.share_query_state`): the name counters and
+    query (:meth:`AlgebraVisitor.new_child`): the name counters and
     the tenant commitment, so a class under another tenant root is refused
     inside the probe too (#211; it used to start uncommitted).
     """
-    # Local import to avoid the visitor ↔ minus_exists module
-    # cycle at import time.
-    from .visitor import AlgebraVisitor
-
-    child_builder = visitor.builder.create_child()
-    child_visitor = AlgebraVisitor(
-        builder=child_builder,
-        resolver=visitor.resolver,
-        tenant_id=visitor.tenant_id,
-        base_iri=visitor.base_iri,
-        # Whether a union in the probe may keep one row per IRI (#147).
-        query_triples=visitor.query_triples,
-        describe_resources=visitor.describe_resources,
-    )
+    # Per-query state comes with the child: names minted inside the probe never
+    # collide with the outer scope's ``_path_<n>`` / ``_bn_…``, and a class
+    # under another tenant root is refused in the probe as outside it (#211).
+    child_visitor = visitor.new_child()
+    child_builder = child_visitor.builder
     # Pre-seed the child's var_to_expr with the outer scope's
     # bindings so shared variables turn into equality FILTERs
     # against the outer's expressions (the SPARQL compatibility
@@ -415,7 +396,6 @@ def _translate_probe(
     # default collection (ERR 1203; #190). ``_spawn_child`` (UNION, OPTIONAL
     # subquery) carries the same state.
     child_visitor.state.var_to_rpt_class = dict(visitor.state.var_to_rpt_class)
-    child_visitor.state.const_subject_rpt_class = dict(visitor.state.const_subject_rpt_class)
     # Inside ``GRAPH <g>`` / ``GRAPH ?g`` the probe's pattern is matched in
     # the same graph (SPARQL 1.1 §18.6: the active graph is the scope's).
     # Without the scope the probe read every graph, so ``GRAPH ?g { ?s :p ?o
@@ -457,10 +437,9 @@ def _translate_probe(
         # shared variable is bound on both sides (§8.3.4). It used to be
         # joined as a value, matched nothing, and kept the row (review of #196).
         child_visitor.state.maybe_unbound = set(free_outer)
-    # Per-query state: names minted inside the probe never collide with the
-    # outer scope's ``_path_<n>`` / ``_bn_…``, and a class under another
-    # tenant root is refused in the probe as outside it (#211).
-    visitor.state.share_query_state(child_visitor.state)
+    # The outer row's shifted dates still compare by instant in the probe
+    # (#337). One it does not see is left out: the probe may bind the name.
+    child_visitor.state.date_shift_vars = visitor.state.date_shift_vars & set(child_visitor.state.var_to_expr)
     if allow_optional_rebind:
         # Switch the child out of "reject re-bind" mode (ADR-0002
         # Problem 2) into conditional-add mode; visit_LeftJoin appends
