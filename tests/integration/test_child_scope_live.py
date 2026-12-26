@@ -53,21 +53,22 @@ _TTL = f"""
 """
 _MIXED_TTL = _TTL + f':Person a owl:Class ; phys:collectionName "{_TRIPLES}" ; phys:mappingStyle "RPT" .\n'
 
-# ``start`` + one day against ``end``, in zones whose strings order the other
-# way round: "early" ends before it (kept), "late" after it (dropped). Not on
-# 31 December, where pyoxigraph 0.5.9 leaves the sum unbound.
+# ``start`` - one day against ``end``, in zones whose strings order the other
+# way round: "early" ends before it (kept), "late" after it (dropped).
+# Subtracted, because pyoxigraph can leave a ``dateTime + duration`` unbound
+# (``docs/architecture/ldbc_benchmark_plan.md``, Risks).
 _EVENT_DOCS = [
     {
         "_key": "early",
         "_uri": f"{_EX}early",
-        "start": "2020-06-14T23:00:00Z",
+        "start": "2020-06-16T23:00:00Z",
         "end": "2020-06-16T00:30:00+02:00",
         "label": "l",
     },
     {
         "_key": "late",
         "_uri": f"{_EX}late",
-        "start": "2020-06-14T23:30:00+02:00",
+        "start": "2020-06-16T23:30:00+02:00",
         "end": "2020-06-15T22:00:00Z",
         "label": "l",
     },
@@ -90,7 +91,7 @@ _DATA = (
 )
 _PREFIX = f"PREFIX : <{_EX}> PREFIX xsd: <{_XSD}> "
 _DAY = '"P1D"^^xsd:dayTimeDuration'
-_SHIFT = f"?e a :Event ; :start ?s . BIND(?s + {_DAY} AS ?x)"
+_SHIFT = f"?e a :Event ; :start ?s . BIND(?s - {_DAY} AS ?x)"
 
 
 @pytest.fixture(scope="module")
@@ -154,7 +155,7 @@ def _oxi_rows(body: str) -> list[dict[str, Any]]:
         ),
         pytest.param(
             f'SELECT ?e {{ {{ {_SHIFT} }} UNION {{ ?e a :Event ; :label "none" ; :end ?s '
-            f"BIND(?s + {_DAY} AS ?x) }} ?e :end ?y FILTER(?y < ?x) }}",
+            f"BIND(?s - {_DAY} AS ?x) }} ?e :end ?y FILTER(?y < ?x) }}",
             id="out-of-union",
         ),
         pytest.param(
@@ -162,7 +163,7 @@ def _oxi_rows(body: str) -> list[dict[str, Any]]:
             id="out-of-sub-select",
         ),
         pytest.param(
-            f"SELECT ?e {{ ?e a :Event ; :end ?y OPTIONAL {{ ?e :start ?s BIND(?s + {_DAY} AS ?x) }} "
+            f"SELECT ?e {{ ?e a :Event ; :end ?y OPTIONAL {{ ?e :start ?s BIND(?s - {_DAY} AS ?x) }} "
             f"FILTER(?y < ?x) }}",
             id="out-of-optional",
         ),

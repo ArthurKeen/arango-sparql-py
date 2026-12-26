@@ -208,6 +208,8 @@ _PRIVATE = {
     # Bind placeholders of the parent's builder; a child mints its own.
     "box_tag_placeholder",
     "guard_binds",
+    # The same, and what this body's FILTERs require of a stored geometry.
+    "geo",
     # One BGP's, or one group's, bookkeeping.
     "bgp_entries",
     "pending_calls",
