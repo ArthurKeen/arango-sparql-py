@@ -63,7 +63,7 @@ globs:
 ## API client
 - `ui/src/api/` mirrors the Cypher project's API folder: typed wrappers
   around `/translate`, `/execute`, `/execute-aql`, `/validate`,
-  `/explain`, `/nl/sparql`, `/schema/owl`, `/connect`. Use `fetch` with
+  `/explain`, `/nl-translate`, `/schema/owl`, `/connect`. Use `fetch` with
   `credentials: "include"` and pass through the session token header.
 
 ## Forbidden

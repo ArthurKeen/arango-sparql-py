@@ -38,7 +38,7 @@ import urllib.request
 
 body = json.dumps(
     {
-        "url": "http://localhost:8529",   # your ArangoDB URL
+        "url": "http://localhost:8532",   # your ArangoDB URL (compose publishes 8532)
         "database": "sparql-to-aql",       # never _system
         "username": "root",
         "password": "<your-password>",

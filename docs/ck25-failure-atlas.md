@@ -176,11 +176,11 @@ A `--model gpt-5-mini` sweep (same CK25 corpus + execution judge) resets the cei
 - Caveats: cross-model sweeps were different sessions (gap dwarfs session noise, but not a
   paired test); n=49 underpowered for fine contrasts; gpt-5-mini is pricier/slower; ~10 of
   the 19 residual failures are benchmark contamination no model fixes (so ~30/49 is near the
-  practical ceiling). Artifact: `composed_sweep_result_gpt5-mini.json`.
+  practical ceiling). Artifact: `composed_sweep_result_gpt5-mini.json` (not committed).
 
 ## Provenance
 
-- Verdicts: `tests/nl2sparql/eval/composed_sweep_result.json` (credentialed sweep,
+- Verdicts: `composed_sweep_result.json` (not committed; credentialed sweep,
   gpt-4o-mini, n=49, execution judge, engine pin `1ec6789`).
 - Gold: `tests/nl2sparql/eval/vendored/ck25/corpus.yml`; instances:
   `vendored/ck25/raw/prod-inst.ttl`; ontology: `vendored/ck25/ontology.ttl`.

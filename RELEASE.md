@@ -33,13 +33,15 @@ dependency, `arangodb-schema-analyzer[...]` — whose band is declared only in
 
 ```toml
 # [nl] extra
-"arango-query-core>=0.3.0,<0.4.0"
+"arango-query-core>=0.3.2,<0.4.0"
 # [dense] extra
-"arango-query-core[dense]>=0.3.0,<0.4.0"
+"arango-query-core[dense]>=0.3.2,<0.4.0"
 ```
 
-The floor is 0.2.3, the first release with `PostconditionViolation.soft`
-(PRD §7.3.1): on 0.2.0–0.2.2 a soft postcondition silently fails closed.
+The floor is 0.3.2, the first release with the WKT rules the `geof:` functions
+use (`geometry_from_wkt`, PRD §6.9.3). It must never drop below 0.2.3, the first
+with `PostconditionViolation.soft` (PRD §7.3.1): on 0.2.0–0.2.2 a soft
+postcondition silently fails closed.
 `tests/nl2sparql/test_postconditions.py::test_the_declared_query_core_floor_ships_soft_postconditions`
 fails if a declared floor drops below it.
 
@@ -57,8 +59,10 @@ rejected.
 ## We publish from ArthurKeen — the Trusted-Publisher binding is repo-EXACT
 
 We publish from **`ArthurKeen/arango-sparql-py`** (Arthur has no admin on the
-arango-solutions org). `publish.yml`'s guard already matches, and the dual-push
-mirror to arango-solutions is a clean no-op there.
+arango-solutions-org org, which was called arango-solutions until 2026-10-13).
+Development happens on `arango-solutions-org/arango-sparql-py`; a push to `origin`
+goes to both repositories. `publish.yml`'s guard already matches ArthurKeen, so
+the same tag is a clean no-op on arango-solutions-org.
 
 > ⚠️ **A tag you cannot publish is a version number you have burned.** The
 > Trusted-Publisher binding is `owner/repo/workflow/environment`-exact. The
@@ -69,7 +73,7 @@ mirror to arango-solutions is a clean no-op there.
 > (see that repo's `RELEASING.md`). So **register the publisher for the exact
 > values below, and prove it on TestPyPI before tagging.**
 
-### One-time setup
+### One-time setup (done for PyPI)
 
 1. **PyPI** → *Your projects* → *Publishing* → **Add a pending publisher (GitHub)**:
 
@@ -91,7 +95,8 @@ mirror to arango-solutions is a clean no-op there.
 1. Dependency repoint — ✅ already landed (#9); no direct-URL deps remain.
 2. Build it locally to sanity-check: `python -m build && twine check --strict
    dist/*` — both must PASS.
-3. Register the publishers + create the environments (above).
+3. Publishers and environments — ✅ registered on PyPI (above); needed again only
+   if the repository, workflow or environment is renamed.
 4. **Prove OIDC on TestPyPI FIRST — do not skip.** ArthurKeen repo → *Actions* →
    *Publish to PyPI* → *Run workflow* → `target: testpypi`. A green run that
    uploads to <https://test.pypi.org/project/arango-sparql-py/> confirms the
@@ -101,8 +106,8 @@ mirror to arango-solutions is a clean no-op there.
    (`tests/test_version_parity.py` keeps them equal), run `uv lock` so the
    package's own entry in `uv.lock` follows (0.3.0 missed it, fixed after in
    `fe7e9ae`), merge, then tag the merge commit and push the tag (dual-push sends
-   it to both remotes; the workflow fires only on ArthurKeen, is skipped on the
-   mirror):
+   it to both remotes; the workflow fires only on ArthurKeen, is skipped on
+   arango-solutions-org):
    ```bash
    git tag -a v<version> -m "Release <version>" && git push origin v<version>
    ```
@@ -114,8 +119,9 @@ mirror to arango-solutions is a clean no-op there.
 ## Notes
 
 - `arango-sparql-py` now depends on the **published** `arango-query-core`
-  (`>=0.2.0,<0.3.0`), so a future engine release within that band is picked up by
+  (`>=0.3.2,<0.4.0`), so a future engine release within that band is picked up by
   a normal `uv lock` / reinstall — no more git-pin bumps for minor engine work.
-- `arango-cypher-py` consumes the engine editable (`>=0.1.0,<0.2.0`); a published
-  `0.2.0` is outside that range, so if it ever moves off the editable sibling
-  install it needs its own range widened (tracked in that repo).
+- `arango-cypher-py` depends on the same published package with the same ceiling
+  (`>=0.3.0,<0.4.0`). Raise the ceilings together. Its floor rises to 0.3.2 when it
+  adopts the same geometry rules (WP-CY-GEO in
+  `docs/architecture/search_extensions_plan.md`).

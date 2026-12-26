@@ -145,8 +145,8 @@ class PartitionResult:
 
 ## Test plan
 
-- Golden tests for partition translation incl. seeded VALUES
-  (`tests/translate/partition.yml`).
+- Tests for partition translation incl. seeded VALUES
+  (`tests/translate/test_translate_partition.py`).
 - Cross-validation: partition + seed vs. pyoxigraph evaluating the
   equivalent full query.
 - A two-leg fake-federation integration test: partition A's keys fed

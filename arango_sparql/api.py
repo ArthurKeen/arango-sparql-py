@@ -89,7 +89,7 @@ def translate(
         ``rdflib.plugins.sparql.parser.parseQuery`` is accepted here.
     resolver:
         Schema resolver wrapping the OWL/Turtle ontology produced by
-        ``arango-schema-mapper``. Owns URI → physical
+        ``arango-schema-analyzer``. Owns URI → physical
         collection/edge/property mapping.
     params:
         Optional dict of caller-supplied bind variables (e.g. ``{"limit": 10}``).

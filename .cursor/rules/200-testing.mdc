@@ -26,7 +26,7 @@ globs:
   every SPARQL semantics test. It runs in-process (no Docker) so tests
   stay fast.
 - Cross-validation pattern: load the same RDF data into `pyoxigraph` and
-  into ArangoDB (via the schema-mapper-defined mapping), execute the same
+  into ArangoDB (via the same mapping the translator reads), execute the same
   SPARQL against `pyoxigraph` directly and against ArangoDB via
   `arango-sparql-py`'s transpiled AQL, then assert the result bindings
   match — order-insensitive for SELECT, set-equality for ASK/CONSTRUCT.
@@ -59,8 +59,7 @@ globs:
 
 ## W3C DAWG harness (mirror `tests/tck/`)
 - Vendor the W3C SPARQL 1.1 Evaluation tests under
-  `tests/w3c/data/` (gitignored if large; provide a `make fetch-w3c`
-  script).
+  `tests/w3c/data/` (gitignored; `scripts/fetch_w3c.sh` fetches them).
 - `tests/w3c/runner.py` enumerates manifests (`mf:Manifest`) via `rdflib`
   and yields `(query_file, data_files, expected_results)` tuples.
 - Each test is a single pytest case parametrized over the manifest entry

@@ -96,7 +96,7 @@ service with a standalone Python microservice that:
   `CREATE`, `DROP`, `COPY`, `MOVE`, `ADD` are out of scope. Writes go through
   AQL (or python-arango) directly.
 - **Federated query (`SERVICE` keyword)** — out of scope for v1. The W3C
-  Service Description response will advertise `sd:Feature` without
+  Service Description response advertises its `sd:Feature`s without
   `sd:BasicFederatedQuery`. Cross-Arango-database federation may land in v2
   if there is demand. Text, geospatial and vector search are **in** scope
   and do not use `SERVICE` (§6.9).
@@ -122,29 +122,29 @@ under *Where detailed* — these one-line summaries are the contract.
 | #    | Criterion (one-line) | How measured | Where detailed |
 | ---- | --- | --- | --- |
 | §3.1 | **W3C DAWG translation coverage ≥ 25 %**, with no single XFAIL bucket consuming > 30 % of remaining failures | [`tests/w3c/COVERAGE_REPORT.md`](../../tests/w3c/COVERAGE_REPORT.md) (**100 % of in-scope query-evaluation — 239/239, 0 fail, 0 XFAIL; the ≥ 25 % bar cleared by 75 pp**; 0 in-scope `algebra` gaps / 0 `schema` / 14 `rdflib` negative-syntax XFAILs — the rdflib ones are parser disagreements, out of scope). **NOTE on the 30 % ratio sub-clause:** now trivially satisfied — there are **0 in-scope `algebra` XFAILs**, so no bucket concentrates the remaining failures. Two classes of W3C case are counted **out-of-scope** (not translation tests, so they leave the query-evaluation denominator — the same treatment the Protocol / Service-Description / CSV suites already get): **federation** (`SERVICE`, 7 — the entire W3C `service/` manifest) dispatches a sub-pattern to a *remote* SPARQL endpoint at run time and has no AQL analog (§13.5 already declares it out of scope for v1.0); and **result-format serialization** tests (TSV / JSON output, 7) check the shape of the serialized result document, which is a service-layer content-negotiation concern (§3.2), not translation — their queries are incidental, and the translation-only harness cannot evaluate a serialized result anyway. A committed CI gate, `tests/w3c/test_coverage_gate.py` (the `w3c-coverage` job), now **ASSERTS** the 100 % in-scope floor — a drop is a real regression, not a tolerated XFAIL; `tests/w3c/test_w3c_query_evaluation.py` additionally *tracks* per-case state via imperative `pytest.xfail`, and `analyze_coverage.py --write` regenerates the human-readable ledger. Per-construct regression protection also comes from the deterministic golden suites under `tests/translate/`. | §13.2, §13.5 |
-| §3.2 | **Conformant W3C SPARQL Protocol endpoint** — `GET/POST /sparql` honours `Accept` for JSON/XML/CSV/TSV; `GET /sparql` (no query) returns Service Description as `text/turtle`; documented error contract in force | `tests/test_sparql_protocol_*.py` (accept negotiation, errors, service description) | §5.2 |
+| §3.2 | **Conformant W3C SPARQL Protocol endpoint** — `GET/POST /sparql` honours `Accept` for JSON/XML/CSV/TSV; `GET /sparql` (no query) returns Service Description as `text/turtle`; documented error contract in force | `tests/sparql_protocol/` (accept negotiation, errors, service description) and `tests/protocol/` | §5.2 |
 | §3.3 | **Native physical-model coverage** — translator emits correct AQL against every shape in §6.1 (PG `COLLECTION`, LPG `LABEL`, RPT `_triples`, plain `DOCUMENT`) and PG+LPG hybrids | `tests/translate/{bgp_select,hybrid,rpt}.yml` (translation goldens) + `tests/cross/test_multimodel_cross.py` (PG / LPG / PG+LPG-hybrid / RPT pyoxigraph binding parity, incl. cross-class joins, from one source-of-truth dataset) + `tests/cross/test_edge_traversal_cross.py` (DEDICATED + GENERIC_WITH_TYPE edge-collection `OUTBOUND` traversal binding parity) + `tests/schema/test_fixtures.py` §13.3 contracts #3/#4 (per-entity emission across all 9 fixtures) | §6.1, §6.6 |
 | §3.4 | **Hybrid translation in a single BGP** — one SPARQL BGP whose triples touch ≥ 2 physical models translates to a single AQL query (not rejected, not split) | `tests/translate/hybrid.yml` + `tests/cross/test_multimodel_cross.py` | §6.6 (mixed-model row) |
 | §3.5 | **Schema detection (algorithmic + analyzer-backed)** — both detectors ship; analyzer wins on `auto`; classifies the sister project's mapping-fixture corpus + this project's RPT fixtures with zero false negatives | `tests/schema/test_detect.py`, `tests/schema/test_acquire.py`, `tests/schema/fixtures/*.export.json` | §6.3 |
-| §3.6 | **Schema HTTP surface parity with `arango-cypher-py`** — all 9 schema/mapping routes exist with documented response shapes | `tests/test_service_schema_routes.py`; route names listed in §5.1 | §5.1, §6.4 |
+| §3.6 | **Schema HTTP surface parity with `arango-cypher-py`** — all 10 schema/mapping routes exist with documented response shapes | `tests/test_service_schema_routes.py`; route names listed in §5.1 | §5.1, §6.4 |
 | §3.7 | ~~**Hybrid-schema parity with legacy Foxx (`arango-sparql`)** — every translatable legacy fixture has a corresponding golden under `tests/translate/` emitting semantically equivalent AQL~~ **WAIVED per ADR-0003 (Appendix B.3) — Foxx is deprecated; W3C DAWG coverage (§13.5) is the sole correctness gate.** | ~~`tests/legacy/test_foxx_roundtrip.py` (Docker-gated; ≥ 90 % of legacy fixtures pass)~~ Retired, never built. | §13.4, Appendix B.3 |
-| §3.8 | **Operational parity with `arango-cypher-py`** — *measurable* parity: identical session / connect / public-mode / CORS / rate-limit / SSRF / redaction / startup-guard surface; one CI test per surface verifies behaviour | `tests/parity/test_cypher_py_*.py` (one file per row of §8) | §8 |
-| §3.9 | **UI feature parity with `arango-cypher-py`'s workbench** — every row of the §10.2 + §10.3 capability tables has a passing playwright test | `ui/tests/playwright/parity.spec.ts` (CI-blocking) | §10 |
-| §3.10 | **Validated 3rd-party tool compatibility** — every "verified-compatible" row of §11.1 has a passing smoke test exercising at least one SELECT, one ASK, and the Service Description fetch | `tests/integration/test_*_compat.py` (one file per tool) | §11 |
+| §3.8 | **Operational parity with `arango-cypher-py`** — *measurable* parity: identical session / connect / public-mode / CORS / rate-limit / SSRF / redaction / startup-guard surface; one CI test per surface verifies behaviour | **Not built:** a `tests/parity/` suite with one file per row of §8. Each surface has its own tests here (`tests/security/`, `tests/test_service_*.py`), none of which compares with the sister project | §8 |
+| §3.9 | **UI feature parity with `arango-cypher-py`'s workbench** — every row of the §10.2 + §10.3 capability tables has a passing playwright test | **Not built:** a Playwright suite. The UI is covered by the vitest tests beside its sources (`npm test`, CI-blocking) | §10 |
+| §3.10 | **Validated 3rd-party tool compatibility** — every "verified-compatible" row of §11.1 has a passing smoke test exercising at least one SELECT, one ASK, and the Service Description fetch | `tests/integration/test_sparqlwrapper_smoke.py` and `tests/integration/test_ontology_playground_roundtrip.py`. **Not built:** a test for the other tools | §11 |
 | §3.11 | **`arango-ontoextract` integration** — AOE can (a) point its PRD Q7 endpoint at us, (b) `/mapping/export-owl` seeds an AOE library entry, (c) `/mapping/import-owl` accepts a curated OWL push | `tests/integration/test_aoe_roundtrip.py` (Docker-gated; both services live) | §12.2 |
-| §3.12 | **Performance SLOs in §9.4 met** — every budget row passes its `tests/perf/` benchmark within ≤ 25 % of the stated p95 | `tests/perf/test_*.py` (CI-blocking on > 25 % regression) | §9.4 |
+| §3.12 | **Performance SLOs in §9.4 met** — the three CI-blocking rows pass their `tests/perf/` benchmark within ≤ 25 % of the stated p95; the others are report-only | `tests/perf/test_*.py` (CI-blocking on > 25 % regression) | §9.4 |
 | §3.13 | **Threat-model mitigations enforced** — every row of the §8.6 STRIDE matrix names the tests that assert it, or is marked **Process:** / **Not built:**; every named test exists | `tests/security/test_*.py`, `tests/security/test_threat_model_table.py` (CI-blocking) | §8.6, §13.1 |
 | §3.14 | **Privacy contract enforced** — no-bodies-in-logs property test passes; `ARANGO_SPARQL_LOG_JSON=1` emits the §9.5 envelope; opt-in toggles for tenant labels behave per §17.2 | `tests/security/test_no_body_in_logs.py`, `tests/test_log_envelope.py` | §17 |
 | §3.15 | **Configuration appendix is normative** — adding a new env var without updating Appendix A fails CI | `tests/test_config_appendix.py` (scans every environment read in `arango_sparql/` and the BYOC `entrypoint` against the appendix, both ways; Appendix A intro) | Appendix A |
-| §3.16 | **Public release readiness** — repo public, CI green on Python 3.11/3.12/3.13 + ArangoDB 3.11/3.12, MIT LICENSE + CONTRIBUTING + SECURITY + Operational runbook published, repeatable `docker compose up` dev loop, SBOM artefact attached to the v1.0 release tag | GitHub releases page; CI history; `docker compose up && curl /health/ready` | §15, §16 |
+| §3.16 | **Public release readiness** — repo public, CI green on Python 3.11/3.12/3.13 + ArangoDB 3.11/3.12, MIT LICENSE + CONTRIBUTING + SECURITY + Operational runbook published, repeatable `docker compose up` dev loop, SBOM artefact attached to the v1.0 release tag. **Not yet:** Python 3.13 and ArangoDB 3.11 in CI (it runs 3.11 and 3.12, and ArangoDB 3.12), the runbook, the SBOM | GitHub releases page; CI history; `docker compose up` (starts ArangoDB) plus the service, then `curl /health/ready` | §15, §16 |
 
 ---
 
 ## 4. Architecture overview
 
 The service has three logical layers — **HTTP surface**, **translator**,
-**schema acquisition** — that share a single `python-arango`
-connection pool to ArangoDB. The translator is mapping-driven (the
+**schema acquisition**. Each session holds one `python-arango` client, which
+all three use to reach ArangoDB. The translator is mapping-driven (the
 mapping comes from the schema layer); the HTTP surface is the only
 caller of the translator that also validates auth / tenancy / rate
 limits.
@@ -169,14 +169,14 @@ flowchart TB
         VISIT["AlgebraVisitor<br/>(one visit_&lt;Node&gt; per op)"]
         BUILD["AqlQueryBuilder<br/>(parameterised, bind-only)"]
         RESOLVE["SchemaResolver<br/>(reads phys:* annotations)"]
-        OUT[("TranslateResult<br/>{aql, bind_vars,<br/>warnings, schema_warnings,<br/>source_map}")]
+        OUT[("TranslateResult<br/>{aql, bind_vars,<br/>warnings, schema_warnings,<br/>terms, features}")]
     end
 
     subgraph schema["Schema acquisition (arango_sparql.schema.*)"]
         DETECT["classify_schema<br/>(heuristic detector)"]
         ACQ["acquire_mapping_bundle<br/>(analyzer-backed)"]
         RPT["detect_rpt_pattern<br/>(RDF triple-store extension)"]
-        CACHE["ArangoSchemaCache<br/>(L1 in-process + L2 ArangoDB)"]
+        CACHE["SchemaCache<br/>(L1 in-process + L2 ArangoDB)"]
         FP["fingerprint shape / counts"]
         ANA["arangodb-schema-analyzer<br/>(in-process library)"]
     end
@@ -211,7 +211,7 @@ flowchart TB
     RESOLVE -->|reads MappingBundle + OWL| CACHE
     CACHE <-->|miss → acquire| ACQ
     ACQ --> ANA
-    ACQ -.->|fallback when analyzer disabled| DETECT
+    ACQ -.->|fallback when analyzer not installed| DETECT
     ACQ --> RPT
     ACQ --> FP
 
@@ -236,7 +236,7 @@ flowchart TB
                  │            │                                          (consumes ┐
                  │            ▼                                           Mapping ─┼──┐
    AQL   ◄────  │  TranslateResult{aql, bind_vars, warnings,             Bundle  ┘  │
-                 │                  schema_warnings, source_map}       + OWL Turtle)│
+                 │                  schema_warnings, terms, features}  + OWL Turtle)│
                  └────────────────────────────────────────────────┘                  │
                                   ▲                                                  │
                                   │                                                  ▼
@@ -262,8 +262,9 @@ flowchart TB
 
 **Reading the diagram.** Solid arrows are synchronous request-flow (the
 HTTP request blocks on them); dashed arrows are out-of-band (cache miss,
-LLM egress, analyzer introspection). The translator and the schema
-layer never call out — they only consume what the HTTP layer fetches.
+LLM egress, analyzer introspection). The translator never calls out: it only
+consumes what it is given. The schema layer reads the database with the
+session's own handle, normally on a background thread (§6.3.5).
 This is the contract that makes per-tenant isolation auditable: every
 DB-bound side-effect is gated by `SEC`.
 
@@ -276,13 +277,14 @@ Source-of-truth modules:
 | Algebra walker | `arango_sparql/translate/visitor.py` |
 | AQL builder | `arango_sparql/translate/builder.py` |
 | Schema mapping (consumes Mapping Bundle / OWL) | `arango_sparql/translate/resolver.py` |
-| Schema detection (heuristic + analyzer + RPT extension) | `arango_sparql/schema/detect.py`, `arango_sparql/schema/acquire.py`, `arango_sparql/schema/rpt.py` |
-| Persistent schema cache (in ArangoDB) | `arango_sparql/schema/cache.py` |
+| Search extensions (§6.9) | `arango_sparql/translate/extension_iris.py` (reserved names), `arango_sparql/translate/geo_functions.py`, `arango_sparql/translate/predicates.py` |
+| Schema detection (heuristic + analyzer + RPT extension) | `arango_sparql/schema/detect.py`, `arango_sparql/schema/acquire.py` (the RPT detector is `detect.py::detect_rpt_pattern`) |
+| Schema cache | `arango_sparql/schema/cache.py` (in process), `arango_sparql/schema/persistent_cache.py` (stored in ArangoDB) |
 | Typed errors | `arango_sparql/errors.py` |
 | FastAPI app + middleware + analyzer-required guard | `arango_sparql/service/app.py` |
 | Pydantic models | `arango_sparql/service/models.py` |
 | Sessions, rate-limit, SSRF, redaction | `arango_sparql/service/security.py` |
-| Routes | `arango_sparql/service/routes/{health,connect,sparql,nl,schema,mapping,protocol}.py` |
+| Routes | `arango_sparql/service/routes/{health,connect,sparql,nl,examples,schema,mapping,protocol,control_plane}.py` |
 | NL pipeline | `arango_sparql/nl2sparql/pipeline.py` |
 
 ---
@@ -291,17 +293,20 @@ Source-of-truth modules:
 
 ### 5.1 RPC routes (current, stable)
 
-These are the service's native, JSON-only contract. They are not the W3C
+These are the service's native JSON contract (the `/mapping/*` routes also read and
+write RDF). They are not the W3C
 SPARQL Protocol — they are richer (they return AQL, bind vars, warnings,
 explain plans, profile traces) and are tailored to the UI and to integrators
 that already speak our shape.
 
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
-| `GET`  | `/health` | none | Liveness — returns `{status, version}` |
+| `GET`  | `/health` | none | Liveness — returns `{status, service, version, analyzer_version}` |
+| `GET`  | `/health/ready` | none | Readiness — whether the default ArangoDB answers; see §9.6 |
 | `POST` | `/connect` | open or session | Open an ArangoDB session (URL+credentials → session token); SSRF-guarded |
 | `POST` | `/disconnect` | session | Close the session |
-| `GET`  | `/connect/defaults` | none in dev / session in public mode | Return non-secret env-var defaults the connect dialog should pre-fill |
+| `GET`  | `/connections` | none in dev / session in public mode | List the open sessions |
+| `GET`  | `/connect/defaults` | none in dev / 404 in public mode | Return non-secret env-var defaults the connect dialog should pre-fill |
 | `GET`  | `/connect/platform` | gateway-forwarded platform JWT | Whether the Workbench can skip the connect dialog — true behind the Arango Platform gateway (BYOC). Returns `{available, database, reason}`, no credential/endpoint — see §15.8 |
 | `POST` | `/connect/platform` | gateway-forwarded platform JWT | Open a session as the signed-in platform user (JWT authenticates server-side; no password reaches the browser). Returns a session token, the opened database and the user the integration sidecar identified — see §15.8 |
 | `GET`  | `/connect/platform/diagnostics` | gateway-forwarded platform JWT | What the platform provides and whether each piece works; never a token — see §15.8 |
@@ -320,18 +325,22 @@ that already speak our shape.
 | `GET` | `/examples` | session | Verified examples mined from the session database's saved AQL (question, SPARQL, the AQL that was verified, provenance), scoped to the bound named graph — no LLM — see §7.7 |
 | `GET`  | `/schema/introspect` | session + rate-limited | Live schema acquisition (analyzer or heuristic) — see §6.4 |
 | `GET`  | `/schema/properties` | session + rate-limited | Per-collection inferred property catalog |
-| `GET`  | `/schema/summary` | rate-limited | Conceptual summary derived from a client-supplied mapping body (no DB access) |
+| `GET`  | `/schema/owl` | session + rate-limited | The schema as OWL: classes, properties and Turtle |
+| `GET`, `POST` | `/schema/summary` | rate-limited | Conceptual summary derived from a client-supplied mapping body (no DB access) |
 | `GET`  | `/schema/statistics` | session + rate-limited | Cardinality statistics block from `arangodb-schema-analyzer` |
-| `GET`  | `/schema/status` | session + rate-limited | Schema-drift report (shape vs counts fingerprints) |
+| `GET`  | `/schema/status` | session | Schema-drift report (shape vs counts fingerprints) |
 | `POST` | `/schema/invalidate-cache` | session + rate-limited | Drop the per-database mapping cache entry |
-| `POST` | `/schema/force-reacquire` | session + rate-limited | Re-run analyzer (bypass cache); 503 if `SCHEMA_ANALYZER_REQUIRED=false` (no analyzer installed) and `ARANGO_SPARQL_ALLOW_HEURISTIC=false` (heuristic fallback also disabled) — see §6.3.4 |
-| `POST` | `/mapping/import-owl` | session + rate-limited | Replace the active mapping with one parsed from a posted OWL/Turtle ontology |
-| `POST` | `/mapping/export-owl` | session + rate-limited | Render the active mapping as `text/turtle` |
+| `POST` | `/schema/force-reacquire` | session + rate-limited | Re-run analyzer (bypass cache); 503 when no acquisition path is allowed — see §6.3.4 |
+| `POST` | `/mapping/import-owl` | session + rate-limited | Parse a posted OWL ontology and return it as a mapping. Nothing is stored: the client sends the mapping with later requests |
+| `POST` | `/mapping/export-owl` | session + rate-limited | Render the mapping in the request body as OWL |
 | `GET`  | `/control-plane/mode` | none | Whether the service runs under a governance control plane, where a user opens it from, and the tool id its contexts are verified for — see §8.7 |
 | `GET`  | `/control-plane/context` | control-plane context | Under a control plane: who the tab's context is for, its project, and the database it queries; 404 otherwise — see §8.7 |
 
-Every error response is a 422 with `{"error": "...", "code": "E_..."}`. Error
-codes are stable strings from `arango_sparql.errors`:
+A typed translation error is a 422 whose `detail` is
+`{"error": "...", "code": "E_..."}`. Other statuses in use: 400 (ArangoDB rejected
+the query, `E_AQL_<n>` or `E_SPARQL_PATH_DEPTH`; a failed connect), 401 (no valid
+session), 404, 413 (body too large), 429 (rate limit; `detail` is plain text), 502,
+503, and 504 `E_TIMEOUT` (§5.2). Error codes are stable strings from `arango_sparql.errors`:
 
 | Code | Class | Meaning |
 | --- | --- | --- |
@@ -341,11 +350,14 @@ codes are stable strings from `arango_sparql.errors`:
 | `E_GEO` | `UnsupportedSparqlError` | A GeoSPARQL function is unknown, or is called with arguments or a constant it cannot answer (§6.9.6, which also lists the search codes still to come) |
 | `E_SCHEMA_RESOLVE` | `SchemaResolutionError` | An IRI couldn't be mapped to a physical collection / property |
 | `E_AQL_EMIT` | `AqlEmitError` | Builder produced no FOR clause, or a structurally invalid plan |
+| `E_TEMPLATE_BINDING` | `TemplateBindingError` | A SPARQL template's caller-supplied binding is missing or invalid (§7.8) |
+| `E_TRANSLATE_CROSS_TENANT_JOIN` | `CrossTenantJoinError` | A query would join data across tenants (§6.5.1) |
+| `E_SPARQL_PATH_DEPTH` | — (400, at run time) | A property path reached the depth limit (§6.6) |
 | `E_SPARQL` | `SparqlError` | Catch-all base; should never appear unaltered in production |
 
 ### 5.2 W3C SPARQL 1.1 Protocol endpoint
 
-A new route module (`arango_sparql/service/routes/protocol.py`) will expose:
+The route module `arango_sparql/service/routes/protocol.py` exposes:
 
 | Method | Path | Body / Params | Behavior |
 | --- | --- | --- | --- |
@@ -370,7 +382,8 @@ values are typed from their JSON value (§6.6, "Exact terms"). For
 an `rdflib.Graph` (set semantics dedupe duplicate triples) before
 serialising in the negotiated format.
 
-Tie-breaking rules (asserted by `tests/test_sparql_protocol_accept.py`):
+Tie-breaking rules (asserted by `tests/sparql_protocol/test_accept.py` and
+`tests/protocol/test_negotiate.py`):
 
 1. Highest q-value wins.
 2. Ties broken by the order of the priority list above (so
@@ -400,6 +413,7 @@ spec-compliant clients can fail loudly:
   ```json
   {
     "error": "E_UPDATE_UNSUPPORTED",
+    "code": "E_UPDATE_UNSUPPORTED",
     "message": "SPARQL Update is not supported by this endpoint in v1.x.",
     "see": "https://github.com/ArthurKeen/arango-sparql-py#non-goals",
     "supported_methods": ["GET", "POST"],
@@ -409,18 +423,21 @@ spec-compliant clients can fail loudly:
 
   The `Allow` response header is set to `GET, POST, OPTIONS`.
 
-**Documented error responses** (the contract `tests/test_sparql_protocol_errors.py` enforces):
+**Documented error responses** (the contract `tests/sparql_protocol/test_errors.py`
+and `test_error_bodies.py` enforce):
 
 | Condition | Status | Body shape | Notes |
 | --- | --- | --- | --- |
 | Update form (see above) | `405` | JSON `E_UPDATE_UNSUPPORTED` | `Allow` header set |
-| Malformed SPARQL syntax | `400` | JSON `E_SPARQL_PARSE` with `line`/`col` | Body of the `Content-Type: application/sparql-results+json` form when the request was a JSON-result Accept, else JSON envelope |
-| Unsupported algebra (`Service`, etc.) | `422` | JSON `E_TRANSLATE_UNSUPPORTED_ALGEBRA` | One per §13.5 coverage table row |
+| Malformed SPARQL syntax | `400` | JSON `E_SPARQL_PARSE` | Always `application/json`, `{error, code}`; no line or column |
+| Unsupported algebra (`Service`, etc.) | `422` | JSON `E_TRANSLATE_UNSUPPORTED_ALGEBRA` | Other typed refusals keep their own code (`E_SCHEMA_RESOLVE`, `E_AQL_EMIT`, `E_TRANSLATE_CROSS_TENANT_JOIN`, …) |
 | `Accept` matches nothing supported | `406` | JSON listing supported types | See above |
-| Schema acquisition fails (analyzer down, no fallback) | `503` | JSON `E_SCHEMA_UNAVAILABLE` | `Retry-After: 30` header |
+| No schema yet (the first analysis is still running, §6.3.5) or acquisition failed | `503` | JSON `E_SCHEMA_UNAVAILABLE` | `Retry-After: 30` header |
 | Query timeout | `504` | JSON `E_TIMEOUT` | Includes `elapsed_ms` |
-| Hard result-row cap exceeded | `200` with truncated body | Result envelope + `X-Schema-Warnings-Count` + warning header `Warning: 299 - "W_RESULT_TRUNCATED"` | Per §9.1 |
-| Rate-limited | `429` | JSON `E_RATE_LIMITED` | `Retry-After` honoured |
+| Hard result-row cap exceeded | `200` with truncated body | Result envelope + `X-Schema-Warnings-Count` + warning header `Warning: 299 - "W_RESULT_TRUNCATED row cap <n> reached"` | §8.6 T8 |
+| Request body too large | `413` | JSON `E_REQUEST_TOO_LARGE` | `SPARQL_PROTOCOL_MAX_BODY_BYTES` |
+| Tenant header names another tenant (control plane) | `403` | JSON `E_TENANT_MISMATCH` | §8.7 |
+| Rate-limited | `429` | JSON `E_RATE_LIMITED` | No `Retry-After` header yet (§8.3) |
 | Auth required (in `PUBLIC_MODE`) | `401` | JSON `E_AUTH_REQUIRED` | `WWW-Authenticate: Bearer` |
 
 **Query timeouts and result caps**: the row cap is governed by the
@@ -445,12 +462,13 @@ Works against `localhost:8529`.
 
 **Service Description content** must declare:
 - the supported result formats listed above,
-- the `sd:availableGraphs` set sourced from the loaded ontology
-  (one named graph per declared `phys:collectionName` plus the default graph),
+- the `sd:availableGraphs` set sourced from the cached mapping
+  (one named graph per mapped collection, `urn:arango-sparql:graph:<collection>`,
+  plus the default graph),
 - the explicit list of supported features
   (`sd:UnionDefaultGraph`, `sd:DereferencesURIs`, the empty set for
   `sd:BasicFederatedQuery`, etc.),
-- a link to this PRD as `sd:endpoint`'s `dcterms:description`.
+- a link to this PRD as the service's `dcterms:description`.
 
 **CORS posture for browser-resident SPARQL clients** (YASGUI, Microsoft
 Ontology Playground when used as an embed, etc.): the `/sparql` route is
@@ -459,8 +477,8 @@ under the same CORS configuration as the rest of the service
 browser editors cross-origin, operators must explicitly allowlist the
 editor's origin and the response sets `Access-Control-Expose-Headers`
 to include `X-Response-Time`, `X-Schema-Warnings-Count`,
-`X-Aql-Bindings-Count`, and (when `?showAQL=true`) `X-Aql-Query-B64`,
-mirroring the legacy Foxx headers so a browser-side debug panel can
+`X-Aql-Bindings-Count`, `Warning`, and (when `?showAQL=true`)
+`X-Aql-Query-B64`, mirroring the legacy Foxx headers so a browser-side debug panel can
 read them.
 
 ### 5.3 Out-of-scope endpoints (v1)
@@ -482,7 +500,7 @@ data. This section formalises that gap.
 
 ### 6.1 Physical schema model taxonomy
 
-`arango-sparql-py` recognises four primitive physical models. A real
+`arango-sparql-py` recognises the physical models below. A real
 ArangoDB database typically uses one or, increasingly, a mix of several
 ("hybrid").
 
@@ -826,8 +844,7 @@ criterion §3.4.
 > **Why RPT matters even when nobody is starting greenfield with it.**
 > The legacy Foxx `arango-sparql` service shipped an **`rpt-translator.js`**
 > that read `_triples` rows directly. Customers that adopted the legacy
-> service for a SPARQL workload still have those collections live. v1's
-> Foxx-parity criterion (§3.7) requires translating against them. The
+> service for a SPARQL workload still have those collections live. The
 > *new* contribution of `arango-sparql-py` is letting customers
 > mix RPT-resident classes with PG/LPG-resident classes in one query —
 > something the legacy could not do (its `processSparqlQuery` picked one
@@ -851,6 +868,7 @@ historically; both are accepted (see `resolver.py`):
 | `edgeTargetOf` | `owl:ObjectProperty` | IRI of a reified entry predicate (repeatable): this property leads from that relationship's edge to its `_to` vertex | Exit predicates of reified relationships |
 | `typeField` | `owl:Class` *or* `owl:ObjectProperty` | Discriminator field name (e.g. `type`) | `LABEL`, `GENERIC_WITH_TYPE` |
 | `typeValue` | `owl:Class` *or* `owl:ObjectProperty` | Discriminator value (e.g. `Person`) | `LABEL`, `GENERIC_WITH_TYPE` |
+| `typeFieldIsArray` | `owl:Class` | `"true"` when the type field holds a list, `"false"` when it holds one value; decides which index the type test can use (§6.1) | `LABEL` |
 | `labelsField`, `labelValue` | `owl:Class` | The label-array field, and this class's label in it | `LABELS`, `MULTI_LABEL` |
 | `triplesCollection` | `owl:Class` | Name of the RPT-style collection holding this class's triples (defaults to `_triples`) | `RPT`, `RPT_EDGE` |
 | `subjectColumn`, `predicateColumn`, `objectUriColumn`, `objectValueColumn` | `owl:Class` | Override the legacy Foxx column names if a customer renamed them | `RPT`, `RPT_EDGE` |
@@ -888,16 +906,11 @@ negated property path are refused, because their `ATTRIBUTES()` scan sees top-le
 attributes only and would leave nested values out. DESCRIBE lists raw
 attribute names and does not read the mapping, so it is unchanged.
 
-`SchemaResolver` is the only module that reads any of these. Visitors
+`SchemaResolver` is the only module the visitors read these through (OWL import,
+`translate/owl.py`, checks them on the way in). Visitors
 call `resolve_class(iri)` and `resolve_property(iri)`; the resolver
-returns a tagged dataclass (`ResolvedClass.style ∈ {COLLECTION, LABEL,
-RPT, DOCUMENT}`) and the visitor's `_emit_triple` dispatches on `style`.
-
-> **Status note.** The current resolver reads `phys:collectionName`,
-> `phys:edgeCollectionName`, `phys:typeField`, and `phys:typeValue`.
-> Adding `phys:mappingStyle` (with the explicit style enum) and the
-> `phys:triplesCollection` / `phys:*Column` family is a v1.0 deliverable
-> (criterion §3.3 + §3.7).
+returns a tagged dataclass (`ResolvedClass.style ∈ {COLLECTION, LABEL, LABELS,
+MULTI_LABEL, RPT, DOCUMENT, UNION}`, or `None` when the ontology gives no style) and the visitor's `_emit_triple` dispatches on `style`.
 
 ### 6.3 Schema-detection pipeline
 
@@ -910,9 +923,9 @@ database. Acquisition is two-tier:
 Module: `arango_sparql.schema.detect`
 
 ```python
-def classify_schema(db: StandardDatabase) -> Literal["pg", "lpg", "rpt", "hybrid", "unknown"]: ...
-def detect_rpt_pattern(db: StandardDatabase, *, sample_size: int = 20) -> RptDetectionResult: ...
-def build_heuristic_mapping(db: StandardDatabase, *, schema_type: str) -> MappingBundle: ...
+def classify_schema(db, *, sample_size: int = 20) -> Literal["pg", "lpg", "rpt", "hybrid", "unknown"]: ...
+def detect_rpt_pattern(db, *, sample_size: int = 20) -> dict[str, RptDetectionResult]: ...  # by collection
+def build_heuristic_mapping(db, *, schema_type: str = "auto", sample_size: int = 20, now=None) -> MappingBundle: ...
 ```
 
 Heuristics, in order:
@@ -922,9 +935,8 @@ Heuristics, in order:
 2. **RPT pattern detection** (the new layer this project adds on top
    of the analyzer's PG/LPG vocabulary): a collection looks RPT-shaped
    if ≥80 % of sampled documents carry all three of `subject_uri` /
-   `predicate` / (`object_uri` ∨ `object_value`), or matches
-   `_triples`-style structural fingerprints (legacy Foxx column
-   conventions). Returns the inferred column overrides.
+   `predicate` / (`object_uri` ∨ `object_value`), or it is
+   a non-empty collection named exactly `_triples` (the legacy Foxx name). Returns the inferred column overrides.
 3. **PG vs LPG discriminator** — drawn from a tiered candidate set
    (tier 1: `type`, `_type`, `entityType`; tier 2: `label`, `labels`,
    `kind`). Tier 1 fields qualify on the 80 %-coverage rule alone.
@@ -1011,6 +1023,8 @@ def acquire_mapping_bundle(
     include_owl: bool = False,
     strategy: Literal["auto", "analyzer", "heuristic"] = "auto",
     force_refresh: bool = False,
+    graph_name: str | None = None,
+    now: datetime | None = None,
 ) -> MappingBundle: ...
 ```
 
@@ -1018,9 +1032,9 @@ Wraps `arangodb-schema-analyzer`'s (band declared in `pyproject.toml`, §12.1) `
 then post-processes:
 
 1. Normalise the analyzer's `conceptualSchema + physicalMapping +
-   metadata` into our `MappingBundle` (re-using
-   `arango_query_core.mapping.mapping_from_wire_dict` if/when that
-   shared package lands).
+   metadata` into our `MappingBundle`, with `mapping_from_wire_dict` from
+   `translate/mapping.py`: this repo's own copy of the function that
+   `arango-query-core` also ships.
 2. Run the algorithmic RPT detector on top of the analyzer's snapshot
    to **add `RPT` entries the analyzer would not detect on its own**
    (the analyzer only knows PG/LPG today). RPT entries are merged into
@@ -1125,7 +1139,7 @@ Two-tier persistence:
 
 | Layer | Where | Keyed by | Lifetime |
 | --- | --- | --- | --- |
-| In-process LRU | `SchemaCache` L1 | `db.name` — the **whole-database** bundle | TTL 3600 s (`SCHEMA_MAPPING_CACHE_TTL_SECONDS`, Appendix A.5); an expired entry is served while it refreshes (§6.3.5) |
+| In-process | `SchemaCache` L1, no size cap | `db.name` — the **whole-database** bundle | TTL 3600 s (`SCHEMA_MAPPING_CACHE_TTL_SECONDS`, Appendix A.5); an expired entry is served while it refreshes (§6.3.5) |
 | Persistent | `arango_sparql_schema_cache` collection in the customer's own DB (`schema/persistent_cache.py::ArangoSchemaCache`, ported from `arango-cypher-py`'s `schema_cache.py`) | one document, `_key: "mapping"`, per database | Until replaced or invalidated. Read through on an L1 miss, so a restart or redeploy serves the last analysis; written through on every analysis |
 
 **Persistent document.** `schema_version` (format; a mismatch is a miss),
@@ -1214,28 +1228,32 @@ different questions:
 
 | Env var | Default | Question it answers | Failure mode when violated |
 | --- | --- | --- | --- |
-| `SCHEMA_ANALYZER_REQUIRED` (Appendix A.5) | `true` | "Must the analyzer be importable for the service to boot at all?" | Startup refuses (`ImportError`-shaped exit code) |
-| `ARANGO_SPARQL_ALLOW_HEURISTIC` (Appendix A.2) | `true` (forced `false` in `PUBLIC_MODE`) | "When the analyzer is reachable but a specific introspection fails, may we fall back to the heuristic detector for that request?" | Per-request `503 E_SCHEMA_UNAVAILABLE` |
+| `SCHEMA_ANALYZER_REQUIRED` (Appendix A.5) | `true` | "Must the analyzer be importable for the service to boot at all?" | Startup refuses (`AnalyzerStartupGuardError`) |
+| `ARANGO_SPARQL_ALLOW_HEURISTIC` (Appendix A.2) | `true` (forced `false` in `PUBLIC_MODE`) | "When the analyzer is not installed, may the heuristic detector stand in for it?" | `503` from `POST /schema/force-reacquire` only; see *As built* |
 
-The four reachable combinations:
+**As built.** The heuristic detector stands in only when the analyzer is **not
+installed** (or a caller asks for `strategy=heuristic`). An analyzer that is
+installed and fails does not fall back: its error reaches the next request
+(§6.3.5). `ARANGO_SPARQL_ALLOW_HEURISTIC` is read by `POST
+/schema/force-reacquire` alone:
 
-1. `SCHEMA_ANALYZER_REQUIRED=true` + `ARANGO_SPARQL_ALLOW_HEURISTIC=true`
-   (default) — analyzer required at boot; transient introspection
-   failures fall back to heuristic with `W_SCHEMA_HEURISTIC_FALLBACK`.
-2. `SCHEMA_ANALYZER_REQUIRED=true` + `ARANGO_SPARQL_ALLOW_HEURISTIC=false`
-   (PUBLIC_MODE-equivalent) — analyzer required at boot AND for every
-   request; failures return 503.
-3. `SCHEMA_ANALYZER_REQUIRED=false` + `ARANGO_SPARQL_ALLOW_HEURISTIC=true`
-   — heuristic-only deployment; service boots without the analyzer at
-   all.
-4. `SCHEMA_ANALYZER_REQUIRED=false` + `ARANGO_SPARQL_ALLOW_HEURISTIC=false`
-   — service boots but no schema acquisition path is available; every
-   `/schema/introspect` returns 503. Useful only for `/translate`-only
-   deployments where mappings are pushed via `/mapping/import-owl`.
+| `SCHEMA_ANALYZER_REQUIRED` | `ARANGO_SPARQL_ALLOW_HEURISTIC` | Boot without the analyzer | `/schema/force-reacquire` |
+| --- | --- | --- | --- |
+| `true` | `true` (default) | refused | runs the analyzer |
+| `true` | `false`, or `PUBLIC_MODE` | refused | runs the analyzer |
+| `false` | `true` | boots; mappings are heuristic, with `W_SCHEMA_HEURISTIC_FALLBACK` | runs what is installed |
+| `false` | `false` | boots | always `503 E_SCHEMA_UNAVAILABLE` |
 
-Both opt-outs are *deliberately verbose* so a heuristic-only or
-schema-less deployment is a conscious operator decision, not a silent
-default.
+With the analyzer missing it also answers `503 E_ANALYZER_NOT_INSTALLED` for
+`strategy=analyzer`, and for `strategy=auto` when the heuristic is not allowed.
+
+**Not built:** applying `ARANGO_SPARQL_ALLOW_HEURISTIC=false` to the other routes.
+A deployment that boots without the analyzer and with the heuristic disallowed
+still gets a heuristic mapping from `/schema/introspect`, `/sparql` and the
+translating routes. Keep `SCHEMA_ANALYZER_REQUIRED=true` where that matters.
+
+The defaults are deliberate: a deployment without the analyzer is a conscious
+operator decision, not a silent one.
 
 The guard gates the **service** only. Importing the library
 (`arango_sparql.api`, `arango_sparql.translate`, `arango_sparql.nl2sparql`)
@@ -1296,19 +1314,20 @@ Mirrors the sister project's `arango_cypher.service.routes.schema` and
 
 | Method | Path | Request | Response | Notes |
 | --- | --- | --- | --- | --- |
-| `GET` | `/schema/introspect` | query: `?force=<bool>`, `?strategy=<auto|analyzer|heuristic>` | `MappingBundle` JSON + summary block + `editor_vocab` (editor vocabulary v1, §10.2.1) | Live acquisition; respects cache unless `force=true`. `editor_vocab` is `null` while pending or when the bundle's ontology names no default `:` namespace (a heuristic bundle carries no OWL); the workbench rebases its `base` onto the ontology it sends with NL requests, which the NL route reads first (§7.2) |
-| `GET` | `/schema/properties` | — | `{<collection>: {<attr>: {type, sample}}}` | Per-collection inferred property catalog (samples `sample_size` docs: 100 by default, at most 1000). `sample` is a stored value, left out under a control plane (§8.7) |
-| `GET` | `/schema/summary` | body: `{mapping}` (no DB access) | conceptual summary | Used by the UI when it already has a mapping in hand |
-| `GET` | `/schema/statistics` | — | `metadata.statistics` block | Cardinality, in/out degree, selectivity per relationship |
+| `GET` | `/schema/introspect` | query: `?force=<bool>`, `?strategy=<auto|analyzer|heuristic>`, `?include_owl=<bool>` | `status`, `warming`, `MappingBundle` JSON, `warnings`, `source`, `cache_hit`, `elapsed_ms` + summary block + `editor_vocab` (editor vocabulary v1, §10.2.1) | Live acquisition; respects cache unless `force=true`. `editor_vocab` is `null` while pending or when the bundle's ontology names no default `:` namespace (a heuristic bundle carries no OWL); the workbench rebases its `base` onto the ontology it sends with NL requests, which the NL route reads first (§7.2) |
+| `GET` | `/schema/properties` | query: `?collection=` (required), `?sample_size=` | `{collection, sample_size, properties: {<attr>: {field, type, required, sample}}}` | One collection's inferred property catalog (samples `sample_size` docs: 100 by default, at most 1000). `sample` is a stored value, left out under a control plane (§8.7) |
+| `GET` | `/schema/owl` | query: `?force=<bool>`, `?strategy=` | `{classes, properties, turtle, source, warnings, elapsed_ms, status, warming}` | The schema as OWL |
+| `GET`, `POST` | `/schema/summary` | body: `{mapping}` or `{ontology_ttl}` (no DB access) | conceptual summary | Used by the UI when it already has a mapping in hand |
+| `GET` | `/schema/statistics` | — | `{statistics, available, last_acquired_at, status, warming}` | Cardinality, in/out degree, selectivity per relationship |
 | `GET` | `/schema/status` | — | `{status, unchanged, needs_full_rebuild, current, cached, last_acquired_at}` | Schema-drift report; cheap. Live vs stored live fingerprints (§6.3.3); `status ∈ {unchanged, stats_only, shape_changed, no_cache}` |
 | `POST` | `/schema/invalidate-cache` | — | `{invalidated, db_name, persistent_dropped}` | Drops the connected DB's entry from both tiers; `persistent_dropped` reports the stored document (§6.3.3) |
-| `POST` | `/schema/force-reacquire` | — | fresh `MappingBundle` | Re-runs analyzer; `503` if both `SCHEMA_ANALYZER_REQUIRED` and `ARANGO_SPARQL_ALLOW_HEURISTIC` are `false` — see §6.3.4 |
-| `POST` | `/mapping/import-owl` | body: `text/turtle` | `{accepted: bool, mapping}` | Replaces the active mapping with one parsed from a posted OWL ontology |
-| `POST` | `/mapping/export-owl` | — | `text/turtle` | Renders the active mapping as Turtle |
+| `POST` | `/schema/force-reacquire` | — | fresh `MappingBundle` | Re-runs analyzer; `503` when no acquisition path is allowed — see §6.3.4 |
+| `POST` | `/mapping/import-owl` | body: Turtle, RDF/XML, JSON-LD or N-Triples, or JSON `{turtle, source_notes}` | `{accepted, mapping, triple_count, warnings, source, elapsed_ms}` | Parses the ontology and returns the mapping. Stores nothing: the client sends the mapping with later requests |
+| `POST` | `/mapping/export-owl` | body: `{mapping}` or `{ontology_ttl}` (422 `E_OWL_EXPORT_EMPTY` with neither) | JSON `{turtle, mime_type, triple_count, elapsed_ms}`; with an RDF `Accept`, the document itself | Renders that mapping as OWL. `Accept` picks Turtle, RDF/XML, JSON-LD or N-Triples |
 
 Auth model: every route except `/schema/summary` requires a session
-(`X-Arango-Session` or `Authorization: Bearer …`). All routes are subject
-to the compute rate-limit bucket.
+(`X-Arango-Session` or `Authorization: Bearer …`). All routes except
+`/schema/status` are subject to the compute rate-limit bucket.
 
 ### 6.5 Multi-tenancy and sharding from analyzer metadata
 
@@ -1351,19 +1370,20 @@ SELECT ?name WHERE { ?p a :Person ; :name ?name . }
 interpolated:
 
 ```aql
-FOR doc1 IN @@coll_Person
-  FILTER doc1.type == @lit_typeValue_1
-  FILTER doc1.org_id == @tenant_id
-  RETURN { name: doc1.name }
+FOR doc1 IN @@c1_Person
+FILTER (doc1.type == @_p1_type || @_p1_type IN doc1.type)
+FILTER doc1.org_id == @_p2_tenant
+FILTER HAS(doc1, "name")
+RETURN { name: doc1.name }
 ```
 
 …with bind variables:
 
 ```json
 {
-  "@coll_Person": "Person",
-  "lit_typeValue_1": "person",
-  "tenant_id": "<resolved from X-Tenant-Id>"
+  "@c1_Person": "Person",
+  "_p1_type": "person",
+  "_p2_tenant": "<resolved from X-Tenant-Id>"
 }
 ```
 
@@ -1471,10 +1491,10 @@ every nested scope (`translate/visitor.py::_BindingState.share_query_state`;
 
 #### 6.5.2 `metadata.multitenancy` — database-wide tenant model
 
-Names the tenant root entity / discriminator strategy. Used by
-`/schema/introspect` to expose the tenant model to the UI (so the
-connection dialog can render the tenant selector). Three supported
-strategies:
+Names the tenant root entity / discriminator strategy. `/schema/introspect`
+passes it through in the mapping's `metadata`, and it is part of the shape
+fingerprint. **Not built:** the UI affordances below (the `TenantSelector`
+component exists but is not mounted). Three strategies:
 
 | Strategy | Discriminator | UI affordance |
 | --- | --- | --- |
@@ -1494,19 +1514,16 @@ need to scan multiple shard family members.
 ```json
 {
   "physicalMapping": {
-    "entities": [
-      {
-        "iri": "urn:Triples",
+    "entities": {
+      "Triples": {
         "style": "RPT",
-        "phys": {
-          "triplesCollection": "_triples",
-          "subjectColumn": "subject_uri",
-          "predicateColumn": "predicate",
-          "objectUriColumn": "object_uri",
-          "objectValueColumn": "object_value"
-        }
+        "triplesCollection": "_triples_us",
+        "subjectColumn": "subject_uri",
+        "predicateColumn": "predicate",
+        "objectUriColumn": "object_uri",
+        "objectValueColumn": "object_value"
       }
-    ],
+    },
     "shardFamilies": [
       ["_triples_us", "_triples_eu", "_triples_apac"]
     ]
@@ -1524,24 +1541,26 @@ SELECT ?o WHERE { <urn:thing> :hasValue ?o . }
 broadcast at parse time, not at execution):
 
 ```aql
-WITH @@coll_us, @@coll_eu, @@coll_apac
-FOR row IN UNION_DISTINCT(
-    (FOR t IN @@coll_us FILTER t.subject_uri == @subj_1 AND t.predicate == @pred_1 RETURN t),
-    (FOR t IN @@coll_eu FILTER t.subject_uri == @subj_1 AND t.predicate == @pred_1 RETURN t),
-    (FOR t IN @@coll_apac FILTER t.subject_uri == @subj_1 AND t.predicate == @pred_1 RETURN t)
+WITH @@c1__triples_apac, @@c2__triples_eu, @@c3__triples_us
+FOR doc1 IN UNION_DISTINCT(
+  (FOR doc2 IN @@c1__triples_apac RETURN doc2),
+  (FOR doc3 IN @@c2__triples_eu RETURN doc3),
+  (FOR doc4 IN @@c3__triples_us RETURN doc4)
 )
-  RETURN { o: NOT_NULL(row.object_uri, row.object_value) }
+FILTER doc1.predicate == @_p1_pred
+FILTER doc1.subject_uri == @_p2_uri
+RETURN { o: NOT_NULL(doc1.object_uri, doc1.object_value) }
 ```
 
 …with bind variables:
 
 ```json
 {
-  "@coll_us": "_triples_us",
-  "@coll_eu": "_triples_eu",
-  "@coll_apac": "_triples_apac",
-  "subj_1": "urn:thing",
-  "pred_1": "<https://example.com/hasValue>"
+  "@c1__triples_apac": "_triples_apac",
+  "@c2__triples_eu": "_triples_eu",
+  "@c3__triples_us": "_triples_us",
+  "_p1_pred": "https://example.com/hasValue",
+  "_p2_uri": "urn:thing"
 }
 ```
 
@@ -1589,17 +1608,17 @@ hold, are unaffected.
 | **Joins compare terms: answered, boxed, or refused** (SPARQL 1.1 §18.3, #233) — a join, OPTIONAL, MINUS, GRAPH variable or EXISTS substitution compares RDF terms: `30` (`xsd:integer`) and `30.0` (`xsd:decimal`) are different terms, `"A"@en` is not `"A"`, and the string `"http://ex.org/a"` is not the IRI `<http://ex.org/a>`. The emitted AQL compares values, which lose those differences, so before emission `translate/term_joins.py::check_term_joins` (called by `translate` and `translate_partition`) records, per variable, the kind of term each binder gives it, and, for a join whose equal AQL values can be different terms where one side is a VALUES cell (a federation seed included), a BIND, a sub-select expression column or an aggregate, either carries the VALUES constant boxed (**Boxed**, below) or refuses the join (`E_SPARQL_UNSUPPORTED`, naming the variable, both terms and #233). It returns the constants to box as a `TermPlan` (`translate/term_boxes.py`), which the visitor applies. **Kinds**: a stored IRI (a subject, an `owl:ObjectProperty` value, a predicate or graph variable; a path's ends are typed by its steps, so in `?v ^:age ?s` the subject `?v` is an age, and past a step that can match with no step a sequence ends where the step before it does; a path that can match with no step (`:p?`, `:p*`) binds two variable ends to any node of the graph, literals included (#243; **known limit**, decided 2026-12-02: an IRI joined to such an end, a seeded closure `VALUES ?s { :a } ?s :knows* ?o`, is answered although the emitter's node set holds literals by AQL value, so a declared string whose text is that IRI matches it, until #256; a number, date or language-tagged constant there is refused), and a variable end to the constant at its other end, which is checked against the rest of the same pattern and against any other such constant (`{ 2 :age? ?o . ?t :sc ?o }`); a constant end next to a step that can be empty meets whatever that end of the path can be and the other constant end (`?s (:sc/^:knows?) 2`, `2 :knows? 2.0`, and the path form of the #206 idiom `?s a/rdfs:subClassOf* :X`, refused with it), while next to a step that must match it is the triple-pattern constant left to value comparison); a class as the store reads it (`?c` in `?s a ?c`: a class IRI on a triples table, the raw type-field value such as `"Person"` on documents (#206), so nothing constant or computed is compared with it, and the class-hierarchy idiom `?c rdfs:subClassOf* :X . ?s a ?c` is refused until #206 makes `?s a ?c` bind class IRIs on documents: CK25 golds ck25-27 and ck25-35 are strict-xfail on it in `tests/nl2sparql/eval/test_gold_transpilable.py`, decided 2026-12-02); a stored literal of a declared range (an `owl:DatatypeProperty` value, of its `rdfs:range` when that is exactly one XSD datatype or `rdf:langString`, and of unknown term when it declares several, a non-XSD one such as `rdfs:Literal`, or a union; a date or time range means the value is stored as its lexical form); a stored value of no declared range (a datatype property with none, or a property the ontology does not declare), whose term is what the result serialisers render it as: an IRI when a string has the `scheme://` shape, a plain literal for another string, an `xsd:integer` for an integral number, since ArangoDB returns `30.0` as `30` (`arango_sparql/iri_shape.py::looks_like_iri`, one rule for the serialisers and the check). A join on such a value is answered as `/execute` reports it (decided 2026-12-01); it can differ from the source RDF's term, which the database does not keep, and a declared range makes it exact; a variable predicate's or negated path's object can be any stored kind, including every declared datatype property's value; a constant, whose lexical form must be one its datatype admits (`"3_0"^^xsd:integer` or `" 30 "` is not 30, and `"300"^^xsd:byte` is out of range), and a decimal that is not the value of its nearest double (`2.50000000000000001`, which AQL holds as 2.5) is of unknown term; a computed value, typed only where the emitted AQL provably computes the SPARQL value: a copy of a variable, a constant (`-1` included), `COALESCE` of those, `MIN`, `MAX`, `SAMPLE` and a `GROUP BY` key (copies of the values aggregated; which value AQL's `MIN` / `MAX` pick among strings is #83), `COUNT` (an integer; what AQL's `COUNT(DISTINCT)` counts is #255), and `+` / `-` of one value of no declared range with integer constants (W3C `bind03`). **Known limit** (decided 2026-12-02): that sum is exact only below 2^53, since AQL adds in doubles, so an untyped integer beyond it (a 64-bit id) joins the wrong row after `+` or `-`; a declared integer's sum is refused. `IF` is typed when its condition cannot error (`BOUND`, `EXISTS`), or when its else-branch is an error and its condition `x = constant` with a pair AQL compares exactly (#226's erroring columns, `IF(?k = :c, ?k, 1/0)`): with `x` unbound AQL's `null == c` is false where SPARQL errors, and both take the erroring branch. A copy joins another value of its datatype only where AQL compares that datatype by value. A BIND inside EXISTS reads the outer row; a division by the constant zero on integers and decimals is an error, so no value; an operand that is an IRI or a non-numeric literal is a type error and gives no value. Everything else computed is of unknown term, because its AQL differs from SPARQL in a way a join exposes: other arithmetic, `SUM` and `AVG` (64-bit doubles: `4/2` is not the decimal 2.0, `2**53 + 1` is inexact, a double's INF is null, which joins every row), casts (`TO_NUMBER(null)` is 0), `GROUP_CONCAT`, other `IF`, comparisons, and string, date and type functions (an error is a value in AQL, and several builtins are emitted approximately, #255). Five reviews of #245 each found another such function, so the check stopped modelling them. A float constant, a double that is not finite or is `-0`, and an integer beyond int64 are of unknown term. **Answered**: IRI with IRI; a plain string, an integer or a boolean with a stored literal of that declared range; a constant of datatype D with a stored literal declared D, for D compared by value (string, integer, boolean, decimal, double, `xsd:anyURI`, or an unzoned `xsd:date` `YYYY-MM-DD`; the integer types derived from `xsd:integer` count as `xsd:integer`, as pyoxigraph joins `"30"^^xsd:int` with `30`, and `2.0` and `2.00` are one `xsd:decimal`); a copy with the property it came from, or with another of the same value-compared datatype; with a value of no declared range, an IRI of the `scheme://` shape, a plain string constant not of that shape, an integer, a boolean, a double that is not integral (a stored non-integral number is rendered `xsd:double`), or `+` / `-` on such a value with integer constants; and any pair AQL can never find equal (a number with a string, a stored literal of a declared range being compared as a value of that datatype; a string with no digit with a stored date or time; a plain string holding neither `:` nor `/` with a stored identifier, every one being an absolute IRI, a `_:` blank node or an `_id`). **Refused** where the constant cannot be boxed (below): a language-tagged literal; a non-integer number (`30.0`, `3.0e1`) against an integer or undeclared stored value; an integer or double against a stored `xsd:decimal`; a zoned date (`Z` vs `+00:00`), dateTime or other typed literal, even against a declared range (AQL compares its lexical form, and one instant has several); a string against a stored IRI, or an IRI against a stored literal; a computed value of unknown term. A UNION is no join, and neither is a sub-select column it does not project. **Boxed** (#233 part 2, phase 1; design in `docs/architecture/proposals/term-joins-part-2.md`): a VALUES constant that no stored binder of its variable can be as a term, though their AQL values can be equal, is emitted as the array `["\u0000t", value, datatype IRI ("" for an IRI), lower-cased language]` (`term_joins.py::_never_same_term`). An AQL array never equals a stored number, string or boolean, so every join site (`==`, `IN`, the MINUS probe, EXISTS) gives the term answer without change, and stored values stay plain, so their indexes are used. Two boxes are equal exactly when they are one term (canonical value and datatype, lower-cased tag: pyoxigraph joins `30.0` with `30.00` and `"A"@en` with `"A"@EN`). Two constants of one variable whose terms differ but whose AQL values can be equal (`VALUES ?a { 30 } VALUES ?a { 30.0 }`) are both boxed. A variable that can hold a box is unboxed where it is read as a value (`visitor._value_of`): an expression (FILTER, ORDER BY, BIND, HAVING), an aggregate other than `COUNT`, a CONSTRUCT template, and the query's own result rows (`unbox_results`, set by `translate` and `translate_partition`), so `/execute` and `translate()` rows keep their shape; `/sparql` keeps a SELECT's boxes (`translate(keep_boxes=True)`) and renders each as its exact term (**Exact terms**, below). `DISTINCT` and `GROUP BY` compare the boxes first (`AqlQueryBuilder.return_object(unwrap=…)` de-duplicates in a subquery and unboxes after it), so a stored `30` and a boxed `30.0` stay two rows, as `COUNT(DISTINCT)` counts two; a sub-select's rows keep their boxes for the join outside it. Still refused: a constant one join needs compared by its value and another needs boxed; one term in two spellings AQL does not compare as one (`Z` and `+00:00`); a constant a stored value may or may not be as a term (`"A"@en` against a declared `rdf:langString`, a range of several datatypes); a copy of a constant under another name (`BIND(?a AS ?b)`, `COALESCE`, a renamed sub-select column, `SAMPLE`), since a copy is read unboxed; and `GROUP_CONCAT(DISTINCT ?x)` over a column that can hold a box (two terms, one AQL string). Term functions read a boxed constant's own term (**FILTER terms**, below). **Exact terms** (#233 part 2, phase 2): the same walk gives each result column the term of its values where every binder of it gives one literal datatype, the canonical one pyoxigraph returns (a declared range, `xsd:int` read as `xsd:integer`; a constant; a copy of either through `BIND`, `MIN`, `MAX`, `SAMPLE` or a `GROUP BY` key; `COUNT`; a language-tagged constant, with its lower-cased tag when the column has one) (`term_joins.py::_column_term`, `TermPlan.column_terms`). `translate()`, `translate_partition()`, `/translate` and `/execute` return them as a `terms` map, variable → `{"datatype": IRI, "language"?: tag}`, beside rows that keep their plain JSON values. `/sparql` renders a SELECT's values with them in JSON, XML, CSV and TSV (`service/protocol/results.py::_classify_value`), and a kept box as its own term, whatever its column's entry: a declared `xsd:decimal` 30 is `"30"^^xsd:decimal` where it was an `xsd:integer`, a declared date is an `xsd:date` where it was a plain literal, a declared `xsd:string` of IRI shape is a literal where it was an IRI, a boxed `30.0` is a decimal and a boxed `"A"@en` keeps its tag. Numbers take pyoxigraph's lexical forms for integers and decimals (`30`, `2.5`, `0.0000001`, no exponent). With `keep_boxes` a boxed constant does not count against its column, since it renders itself; without, it is one more value of it, so `VALUES ?a { 30.0 30 } OPTIONAL { ?s :age ?a }` has no `/execute` entry for `?a` and an `xsd:integer` one for `/sparql`. A value whose JSON type does not fit its column's datatype (a string under a declared `xsd:integer`, a fraction under it) is read from its value as before, not rendered ill-typed. **Known limits**: a column of several terms (an IRI or a value of no declared range among them, two datatypes, two languages, `SUM`, other computed values, a stored `rdf:langString`, which keeps no tag) is rendered from each JSON value as before, so an unjoined `VALUES ?x { 30.0 "A"@en }` gives an `xsd:integer` 30; `CONSTRUCT` and `DESCRIBE` results are typed from their JSON values as before (`results_rdf.py::_term_for_value`), and a CONSTRUCT template reads a boxed constant unboxed; and `/nl-translate` and `/nl-execute` return no `terms` map. **Not checked, answered as before by AQL value**: two stored binders (a variable that is a subject in one triple and a datatype value in another); a constant in a triple pattern (`?s :age 30.0`), since refusing it would refuse the usual way to write a lookup; and a FILTER comparison **FILTER terms** (below) cannot decide. **FILTER terms** (#233 part 2, phase 3): the same walk records every `=`, `!=`, `IN`, `NOT IN` and `sameTerm` in a FILTER, BIND, HAVING, ORDER BY, aggregate or EXISTS, with the terms each operand can be there (`term_joins.py::PendingComparison`), and `translate/term_filters.py::decide_comparisons` decides it. `=` compares values (`30 = 30.0` is true), but two literals of different kinds, or an IRI and a literal, are never equal: pyoxigraph and rdflib give false for `=` and true for `!=` (`"A" = "A"@en`, a declared date and `"2000-01-01"`, a stored IRI and the string of its text, a declared string and an IRI, a value of no declared range and a tagged literal, a date, an IRI not of the `scheme://` shape, or a string of that shape). Where every value one operand can hold is of another kind than every value of the other, the comparison is folded: `=` to false, `!=` to true, an `IN` member dropped, each still an error where an operand is unbound (`three_valued.constant`). A column that can hold a boxed constant is read with its boxes kept where every box is unequal to the constant it is compared with, so `VALUES ?n { "A"@en "B" } … FILTER(?n != "A")` keeps the tagged row. `sameTerm`, refused before, is decided by the join rules: compared by AQL value where equal values are the same term (`sameTerm(?age, 30)`), folded to false where no value of one is ever the term of the other (`sameTerm(?age, 30.0)`), a boxed constant compared as its box, and refused where the translator cannot tell (`{ ?s :age ?a } UNION { ?s :score ?a } FILTER(sameTerm(?a, 30.0))`, a stored `rdf:langString`, a computed value). **Known limits**, compared by AQL value as before: a column of several kinds (`{ ?s :code ?x } UNION { ?s :label ?x } FILTER(?x = "A"@en)`), a stored `rdf:langString` against a tagged constant (the store keeps no tag), a date against a dateTime, a datatype other than string, the numbers, boolean, date and dateTime (`xsd:anyURI`; a non-XSD datatype, where SPARQL's `=` is an error), two stored values (#278), and a computed value of unknown term (`STR(?n) = "A"@en`). Before phase 3, `FILTER(?n = "A"@en)` against a stored `"A"` matched it; pyoxigraph matches nothing. **Term functions**: `DATATYPE(x)` and `LANG(x)` return the term the walk knows where every plain value of `x` has one (a declared range, `xsd:int` as `xsd:integer`; a constant; a copy of either; `COUNT`), and a box its own datatype and language; of an IRI each is an error (`term_filters.py::decide_term_functions`, `emit_term_function`). Before, a declared decimal or double was an `xsd:integer`, a declared date an `xsd:string`, an IRI an `xsd:string`, and a boxed `"A"@en` had no language. **Known limits**, read from the AQL value as before: a value of no declared range, a stored `rdf:langString` (`LANG` is `""`, the store keeps no tag), a column of several datatypes (`VALUES ?a { 30 "A"@en }`), a computed value; and `STR`, which is AQL's `TO_STRING` of the value: pyoxigraph's form for integers, strings, booleans and most decimals, but not for a number AQL writes with an exponent (`1e-7`, which pyoxigraph gives as `"0.0000001"`). Phase 1 (**Boxed**) lifted the refusals of VALUES constants. Before this, every such join answered by AQL value (`?s :age ?a VALUES ?a { 30.0 }` returned the person aged 30; pyoxigraph returns nothing). | ✅ shipped | refusals with pyoxigraph's answer, and answered joins vs pyoxigraph on RPT, PG and LPG, in `tests/cross/test_term_joins_cross.py` (cases in `tests/helpers/term_join_cases.py`); live on ArangoDB in `tests/integration/test_term_joins_live.py`; boxed constants (pyoxigraph's answer, the box bound, and the rows) and reads of a boxed column (DISTINCT, GROUP BY, aggregates, FILTER, ORDER BY, BIND, EXISTS, MINUS, a sub-select) on RPT, PG and LPG in the same cross file and live; rule by rule in `tests/translate/test_term_joins.py`; rows as data boxed as written in `tests/translate/test_inline_values.py`; exact terms: `/sparql`'s rendered terms vs pyoxigraph's on RPT, PG and LPG in `tests/cross/test_output_terms_cross.py` (cases in `tests/helpers/output_term_cases.py`) and live in `tests/integration/test_term_joins_live.py`, the `terms` map rule by rule in `tests/translate/test_column_terms.py`, the serialisers in `tests/protocol/test_results_terms.py`, the routes in `tests/sparql_protocol/test_terms.py` and `tests/test_service_sparql_routes.py`; FILTER terms: decided comparisons, comparisons still by value and refused `sameTerm` vs pyoxigraph on RPT, PG and LPG in `tests/cross/test_term_filters_cross.py` (cases in `tests/helpers/term_filter_cases.py`) and live in `tests/integration/test_term_joins_live.py`, rule by rule in `tests/translate/test_term_filters.py`; term functions in the same files (`TERM_FUNCTIONS`) |
 | **Mixed-model BGP** (RPT + PG, RPT + LPG, PG + LPG, all three). **A subject the query never placed** — bound only as a value (an earlier triple's object, a `VALUES` row, a probe's outer row), a constant IRI, or a variable seen first — in a mapping with triples tables and documents (or several triples tables) is read where its triples are (#191, `translate/mixed_store.py`). The predicate's `rdfs:domain` names the store when it declares one: `:cname` on a document class reads those documents, looked up by `_uri`; a property of a triples-table class reads that table; a domain naming a class the ontology does not declare (`rdfs:domain :Company, :Any`) reads the default collection for it on the non-strict resolver and is refused under strict resolution (`translate/visitor.py::_concrete_classes`), as a type pattern on that class is (#126), unless class resolution is permissive. Otherwise (no domain, or a variable predicate) every store is read: each triples table on its subject column, each class's document collection on `_uri`, and, on the library's non-strict resolver, the default `Document` collection, where its contract keeps an IRI no class places (as `DESCRIBE` reads it). A database without that collection then fails with ERR 1203 rather than answer without it. Under strict subject resolution (the service) the default collection is not in the mapping and is not read. The triples are unioned as a set (`UNION_DISTINCT`) keyed on subject, object and named graph: a triple stored in two places in one graph is one triple, and one stored in two named graphs counts twice in a default graph that is their union, as pyoxigraph and the single-store readers count it. Each triple on such a subject is routed on its own, so a company whose `cname` is a document attribute and whose `email` is a triples row answers both. The `rdfs:range` of the predicate that bound the value is not used: it says what the value is, not where its other triples are. One store is read in place (an index lookup), several in a union sub-query. A variable an earlier OPTIONAL can leave unbound joins any triple there (SPARQL 1.1 §18.3), as subject or object. A variable predicate over both stores needs declared datatype properties, since without them a document's `?p` would be an attribute name among IRIs; it is refused (`E_SPARQL_UNSUPPORTED`) otherwise. Each arm is held to the graph scope on its graph field (`GRAPH <iri>`; `GRAPH ?g`: a named graph, `?g`'s once bound, either where it can be unbound) and returns that field, and inside `GRAPH ?g` the row's graph binds `?g` (#203; the arms did not bind it, so until #198 a routed read there joined across graphs and took in the default graph). Tenants: a routed read of a tenant-scoped class's documents takes that class's tenant filter, each document its own class's when the collection's classes are scoped differently (§6.5.1, #218), and a read of every store holds each document to the tenant as a walked document is (#118). So without a tenant context a domain-routed read of a tenant-scoped class is refused, while a read of every store answers without that class's documents. On the non-strict resolver an untyped document in `Document` with the same IRI as a tenant-scoped document is visible to every tenant, since `Document` is not tenant-scoped (as `DESCRIBE` reads it on `main`); strict subject resolution never reads `Document`. Before #191 the cross-subject OPTIONAL read the triples table whenever a triples-table class was in scope, so an OPTIONAL into a document answered nothing, and other shapes opened `Document` (ERR 1203) or were refused under strict subject resolution. One answer changes from `main`: a value or constant subject whose predicate has a triples-table domain now reads that table, not `Document` (`:zeta :email ?m`, with `:email rdfs:domain :Person` on a triples-table class, is empty for an untyped `:zeta` in `Document`, as it is on a document mapping whose `:Person` is a document class). Known limits: two reads of every store for first-seen subjects joined only by a value are quadratic: ArangoDB computes each union once and then loops one over the other, matching the value without an index (0.63 s at 5k people / 1k companies, 9.83 s at 20k / 4k; #201). A subject a type pattern placed reads only its own store, silently: `?x :email ?m . ?x a :Company` returns the document's email and not the triples table's, and `?x a :Company ; :name ?n` with `:name` on a triples-table class reads the document attribute and is empty or partial (#202; a document subject with a triples-table *object* property, `RPT_EDGE`, is refused, the open §3.4 gap). A string literal equal to an IRI matches that IRI's facts as a subject (`?s :nick ?x . ?x :cname ?n` with a string `?x`), as on every mapping. A document's class membership and undeclared attributes are not variable-predicate triples (variable-predicates row). Property paths on such subjects are refused as before | 🟡 v1.0 | Criterion §3.4; fixture corpus `tests/translate/hybrid.yml`; unplaced subjects: **binding parity** vs pyoxigraph in `tests/cross/test_mixed_store_cross.py` (library and strict resolver, with and without declared domains, an untyped document in the default collection) and `tests/cross/test_mixed_store_graph_cross.py` (named graphs and `GRAPH ?g`, both default-graph modes), and live in `tests/integration/test_mixed_store_live.py` (with index-use checks and the missing default collection); routing in `tests/translate/test_mixed_store_routing.py` |
 | **Property-path expansion** — `SequencePath` (`:p/:q`) and `InvPath` (`^:p`) are pure desugarings in `arango_sparql/translate/paths.py`; `AlternativePath` (`:p\|:q`) and `MulPath` (`:p*`, `:p+`, `:p?`) lower to a `UNION_DISTINCT` of arms, `MulPath` up to `SchemaResolver.property_path_max_depth` repetitions (default 10); `NegatedPath` (`!:p`) is an `ATTRIBUTES` fan-out. **Refuse, never truncate (#183):** a `*` / `+` path whose answer needs more repetitions than the limit fails at run time instead of answering with the pairs found within it. The arms are bound with `LET`, the path is walked once more, and `FAIL(@…path_depth)` (ArangoDB ERR 1569, message `E_SPARQL_PATH_DEPTH: …`) stops the query when that walk reaches a pair the arms do not; the check is exact (a node first reached past the limit always puts a new node one step past it) and a cycle is not refused. It is anchored on the path's subject: with a fixed object and a free subject (`?s :p+ :b`) every subject the arms scan is checked, so a long chain elsewhere refuses the query too. Because the check is in the AQL, a caller that runs the translation itself gets the refusal as well; the service reports it as `400 E_SPARQL_PATH_DEPTH`. Before #183 such a path was silently cut at the limit. #183 also fixed `:p+/:q` (and `:p*/:q`, `:p?/:q`), whose union dropped the intermediate the next step joins on and so paired every subject with every `:q` value. Cost: the extra walk is one repetition longer than the longest arm; over edge collections it is cheap, but over document attributes ArangoDB's planner time grows about fourfold per hop (the `use-indexes` rule on the IRI join), so at the default limit the attribute shape plans about four times longer than before (0.6 s → 2.8 s for `?s :p+ ?o` on a 12-node chain). **Edge collections walked to the end (#183 follow-up):** `:p*` / `:p+` over an object property stored in an edge collection of its own, walked without an edge type test, is answered completely by one breadth-first AQL traversal per start (`FOR v, e IN 1..@depth OUTBOUND start @@edges PRUNE … OPTIONS { order: "bfs", uniqueVertices: "global" }`, `paths.py::_emit_edge_closure_arm`), with no limit and no depth check; `^:p+` is that path from the other end, and `(^:p)+` is `^(:p+)` (SPARQL 1.1 §9.3). Exactness: each vertex is reached once along a shortest path through vertices that pass the per-hop tenant test (a vertex that fails is filtered and pruned, and the prune spares the start, which ArangoDB's `PRUNE` also sees at depth 0); the start, which the walk counts as visited, is added when an in-edge reaches it from itself or a reached vertex (a cycle back for `+`); `*` adds the arms' zero-length arm. The depth bound is a bind parameter of 2^53−1, and the query refuses (`E_SPARQL_PATH_DEPTH`) if the edge collection holds more edges than that, since a walk that repeats no vertex repeats no edge. The start is opened exactly as the first hop's subject is (domain collection and class, tenant filter and commitment, named-graph scope, a constant or bound value) and the end is matched as the last hop's object is, so tenant, GRAPH, domain/range and bound/constant-end behaviour are the arms'. Paths that keep the arms and the limit: a document attribute, a shared edge collection with a type field (only a test inside the walk could keep a vertex from being reached first along another type's edge), a sequence or alternative inside the repetition, a reified relationship or exit predicate, a triple store, a path whose end is a document the query already holds while its start is free (the one-hop arm walks back from that document, which keeps one answer per copy of an IRI stored in several collections), and `:x (^:p)+ ?y` from a bound subject (the arms walk it backwards from `:x`; walked forwards it would start from every candidate `?y`; `?y :p+ :x` and `:x ^:p+ ?y` are walked). Cost on a chain (ArangoDB 3.12.12): `?s :p+ ?o` over 50 hops was 295 ms with the arms raised to 50 and is 11 ms; over 1,000 hops (500,500 pairs) 3.0 s, where the arms refuse. **The zero-length arm (#243, SPARQL 1.1 §18.4):** `*` and `?` pair a term with itself. A constant end (a literal included) or an end bound to a value is its own answer whether or not the graph holds it, and the other end takes it: `:x :p* ?o` and `?s :p* :x` both contain `:x`, and `"L" :p* ?o` is `"L"` (no step leaves a literal; `"L" :p+` is still refused). `?s :p* :x` used to scan the default collection for `:x`, and answered nothing for a term no document holds. Two free ends (`?s :p* ?o`, `?s :p* ?s`) range over every node of the graph (`translate/graph_nodes.py`), listed once per query in a root `LET`: each document of every store (`SchemaResolver.store_sources`) that has a triple, with its triples' objects (its attribute values as `?s ?p ?o` reads them, and each edge's far vertex wherever it is stored); each class's members and the class IRI, since `?s a :C` answers class membership (a `UNION` supertype's IRI for its members' too); and each triples-table row's subject and object. The arm used to range over the default collection's documents: it left out every literal, every IRI known only as an object and every subject stored elsewhere, and was refused under strict subject resolution. Each read is held to the scope the arms are: the named-graph scope (inside `GRAPH ?g` each node carries its graph and binds `?g`), and the tenant (a document as a walked document is; a class's members by the class's own filter, which commits its root as `?s a :C` does; without a tenant context a tenant-scoped class's members are not visible; a tenant-scoped triples table is refused). An end an OPTIONAL can leave unbound takes the other end's term where it is unbound, or every node when both are. Refused (`E_SPARQL_UNSUPPORTED`) where the nodes cannot be listed exactly: a mapping with reified relationships (plan D8, whose relationship nodes are edge documents), a property stored in a nested object, a collection holding classes scoped by different tenant fields (or some by none), a supertype with a triples-table member, an OPTIONAL end inside `GRAPH ?g`; tenant roots one tenant cannot scope raise `CrossTenantJoinError`; and `GRAPH ?g { ?s :p* :x }`, which needs the list of named graphs, is refused as before. The depth check of a bounded walk (`?s :p* :x` over arms) keeps its zero-length arm over the default collection, except under strict subject resolution or on a triple store, where it lists every node. Cost (ArangoDB 3.12.12, chains of 10 over 100,000 documents with two attributes each): `?s :next* ?o` 2.2 s → 3.7 s and `?s :next? ?o` 0.37 s → 1.8 s, for 100,101 more pairs; with an end bound nothing is listed (`?s :next* :n5` 2.1 s either way). pyoxigraph answers nothing for a zero-length path from or to a term the graph does not hold, against §18.4; rdflib is the oracle for those cases. | ✅ shipped | `tests/translate/property_paths.yml`; **binding parity** vs pyoxigraph on an 11-hop chain, three storage shapes (document attribute, typed shared edge collection, edge collection of its own), in `tests/cross/test_path_depth_cross.py` and live in `tests/integration/test_path_depth_live.py`; the traversal on a 50-hop chain, cycles, shared descendants, a symmetric property, tenants and named graphs in `tests/cross/test_edge_closure_cross.py` and live in `tests/integration/test_edge_closure_live.py`; routing in `tests/translate/test_edge_closure.py`; the zero-length arm (every node: literals, object-only IRIs, class membership, a supertype; a term the graph does not hold; inverse forms; `?s :p* ?s`; tenants; named graphs on PG, LPG and RPT) vs pyoxigraph, or rdflib for a term the graph does not hold, in `tests/cross/test_zero_length_path_cross.py` and live in `tests/integration/test_zero_length_path_live.py`, translation and refusals in `tests/translate/test_zero_length_path.py` |
-| **Variable predicates (`?s ?p ?o`)** — RPT subject projects the predicate column directly and is W3C-spec-correct; PG/LPG/default-collection subject fans out via `FOR k IN ATTRIBUTES(doc, true)`. When the ontology declares `owl:DatatypeProperty` terms, the resolver's reverse index (`SchemaResolver.attribute_uri_map`) is bound into the query (`LET p = @attr_uris[k] FILTER p != null`) and `?p` binds to the **predicate IRI** — the W3C-spec-correct shape; local-name collisions resolve deterministically (lexically-smallest IRI) with a `W_SCHEMA_AMBIGUOUS_ATTRIBUTE` advisory. RESIDUAL CARVE-OUT (empty-ontology fallback only): with no declared datatype properties `?p` binds to the attribute **name** string. An attribute declared multi-valued (`phys:multiValued`, CDF #220) is one `?o` per element: the declared list attributes are bound once (`@list_attrs`) and each key decides at run time (`k IN @list_attrs ? FLATTEN([doc[k]]) : [doc[k]]`, membership vs `==` for a bound or constant object); under `fan_out_list_values` every attribute fans out. | ✅ shipped (v1.1 "resolver-driven URI mapping" slice landed; string fallback only when the ontology declares no properties) | `tests/translate/variable_predicate.yml` (11 cases incl. `bare_spo_with_declared_datatype_properties`); `tests/translate/multi_valued.yml`; live `tests/integration/test_multi_valued_live.py`; `tests/translate/test_attribute_uri_map.py`; live W3C aggregates/bind/functions cases now in `tests/w3c/test_w3c_live_execution.py::EXPECTED_LIVE_PASSES` |
-| **Sub-SELECT (`{ SELECT … WHERE { … } }`) + `VALUES`** — both wrap in rdflib's `ToMultiSet` algebra node. Sub-SELECTs spawn a child `AqlQueryBuilder` whose counters are seeded from the parent's (`create_child` / `absorb_child` enforce disjoint alias/bind-name pools across nested scopes), translate the inner Project into a self-contained AQL block, then emit `FOR <row> IN (<inner AQL>)` at the outer level. `Slice` / `OrderBy` / `Distinct` wrappers around the inner Project are honoured, and `Distinct` is applied before `Slice` (issue #39). `VALUES` binds the inline rows as a single AQL list-of-objects (`@_pN_values`) and emits `FOR <row> IN @_pN_values`; UNDEF becomes JSON `null` per W3C semantics. When the rows are distinct, hold no `UNDEF`, and every variable is already bound by the pattern and cannot be unbound (a federation seed), each solution joins with at most one row and takes nothing from it, so the block is a semi-join instead: `LET values = NOOPT(@_pN_values)` before every FOR, and `FILTER <expr> IN values` (`[<e1>, <e2>] IN values` for several variables). `NOOPT` keeps the list a variable computed outside the loops, which ArangoDB's `sort-in-values` rule sorts once and binary-searches (a 10,000-key seed over 10,000 documents: 12.6 s as a row loop, 0.02 s as a semi-join); a subject is tested in its `NOT_NULL(_uri, _id)` form, since the rule does not sort an `IN` under `||`. Repeated rows keep the row loop (bag semantics). Shared variables between outer and inner scope produce FILTERs that enforce SPARQL's compatible join (§18.3): a side that can be unbound — a VALUES `UNDEF` cell, a sub-select column that can be unbound, a variable a failed OPTIONAL left unbound — passes when it is null (`row.n == null || row.n == doc.name`), and the variable then reads whichever side is bound (`NOT_NULL(existing, row.v)`); W3C `bindings/values4`, `5`, `7`, `8`. A VALUES block *before* the pattern that binds the same variable as a triple's subject or object keeps its `UNDEF` row too (the compatible-join row below; #100, fixed in #193). A trailing `VALUES` clause's rows can be passed as data instead of text, `translate(sparql, values=InlineValues(variables, rows))` with `URIRef`/`Literal` cells and `None` for `UNDEF` (#160). The query is still parsed by rdflib alone, with an empty data block (`VALUES (?a) { }`), and the rows are set on rdflib's own `ValuesClause` before `translateQuery`. So the algebra and the AQL are those of the same rows written as text, without the ~0.13 ms a row rdflib spends parsing them (1,000 rows: 126 ms as text, 3 ms as data). A query that already ends in `VALUES`, a row of the wrong width or given as a bare term, a cell of another type, variables given as one string, and a variable name that is not SPARQL's `VARNAME` are refused; any name a query can spell, `?straße` or `?1st`, can be given as data. | ✅ shipped | `tests/translate/subselect.yml` (13 cases) + `tests/translate/test_inline_values.py` (rows as data translate as written: 9 cases, the trailing-`VALUES` goldens of `subselect.yml` give their pinned AQL, a name is accepted exactly when rdflib's grammar would parse it, checked on every code point, and 18 refusals) + `tests/translate/test_translate_subselect_goldens.py` (4 Python interaction cases — class-bound subject, sibling sub-SELECTs alias disjointness, two-level nesting, `absorb_child` bind-collision guard); cross `tests/cross/test_bgp_select_cross.py::test_values_joins_match_oxigraph`, `tests/cross/test_partition_cross.py`. Live-executable without carve-out. |
-| **`MINUS` / `FILTER EXISTS` / `FILTER NOT EXISTS`** — all three share one AQL recipe: spawn a child `AqlQueryBuilder` over the inner pattern with the outer scope's `var_to_expr` pre-seeded so shared variables turn into equality FILTERs against the outer's expressions, short-circuit the child with `LIMIT 1 RETURN 1`, then probe with `LET <p> = LENGTH((<inner>))` and FILTER `<p> == 0` (MINUS / NOT EXISTS) or `<p> > 0` (EXISTS). MINUS honours the SPARQL 1.1 §8.3.4 disjoint-vars no-op (skips emission entirely when no variable the right side binds is bound by the outer pattern; a variable the right side only reads does not count, #216); NOT EXISTS does NOT (per §17.4.1.10) — the divergence is golden-tested explicitly. A probe also keeps the outer query's document subjects: one whose probe triple no domain routes is re-read in its class's collection, joined on its IRI under the class's tenant filter (#90). | ✅ shipped | `tests/translate/minus_exists.yml` (7 cases) + `tests/translate/test_translate_minus_exists_goldens.py` (3 Python interaction cases — multi-shared-var MINUS, NOT EXISTS in a compound `&&` FILTER, empty-BGP CONSTRUCT WHERE refusal); outer-typed subjects (#90) in `tests/translate/test_probe_subject_routing.py`. Live-executable without carve-out. |
+| **Variable predicates (`?s ?p ?o`)** — RPT subject projects the predicate column directly and is W3C-spec-correct; PG/LPG/default-collection subject fans out via `FOR k IN ATTRIBUTES(doc, true)`. When the ontology declares `owl:DatatypeProperty` terms, the resolver's reverse index (`SchemaResolver.attribute_uri_map`) is bound into the query (`LET p = @attr_uris[k] FILTER p != null`) and `?p` binds to the **predicate IRI** — the W3C-spec-correct shape; local-name collisions resolve deterministically (lexically-smallest IRI) with a `W_SCHEMA_AMBIGUOUS_ATTRIBUTE` advisory. RESIDUAL CARVE-OUT (empty-ontology fallback only): with no declared datatype properties `?p` binds to the attribute **name** string. An attribute declared multi-valued (`phys:multiValued`, CDF #220) is one `?o` per element: the declared list attributes are bound once (`@list_attrs`) and each key decides at run time (`k IN @list_attrs ? FLATTEN([doc[k]]) : [doc[k]]`, membership vs `==` for a bound or constant object); under `fan_out_list_values` every attribute fans out. | ✅ shipped (v1.1 "resolver-driven URI mapping" slice landed; string fallback only when the ontology declares no properties) | `tests/translate/variable_predicate.yml` (incl. `bare_spo_with_declared_datatype_properties`); `tests/translate/multi_valued.yml`; live `tests/integration/test_multi_valued_live.py`; `tests/translate/test_attribute_uri_map.py`; live W3C aggregates/bind/functions cases now in `tests/w3c/test_w3c_live_execution.py::EXPECTED_LIVE_PASSES` |
+| **Sub-SELECT (`{ SELECT … WHERE { … } }`) + `VALUES`** — both wrap in rdflib's `ToMultiSet` algebra node. Sub-SELECTs spawn a child `AqlQueryBuilder` whose counters are seeded from the parent's (`create_child` / `absorb_child` enforce disjoint alias/bind-name pools across nested scopes), translate the inner Project into a self-contained AQL block, then emit `FOR <row> IN (<inner AQL>)` at the outer level. `Slice` / `OrderBy` / `Distinct` wrappers around the inner Project are honoured, and `Distinct` is applied before `Slice` (issue #39). `VALUES` binds the inline rows as a single AQL list-of-objects (`@_pN_values`) and emits `FOR <row> IN @_pN_values`; UNDEF becomes JSON `null` per W3C semantics. When the rows are distinct, hold no `UNDEF`, and every variable is already bound by the pattern and cannot be unbound (a federation seed), each solution joins with at most one row and takes nothing from it, so the block is a semi-join instead: `LET values = NOOPT(@_pN_values)` before every FOR, and `FILTER <expr> IN values` (`[<e1>, <e2>] IN values` for several variables). `NOOPT` keeps the list a variable computed outside the loops, which ArangoDB's `sort-in-values` rule sorts once and binary-searches (a 10,000-key seed over 10,000 documents: 12.6 s as a row loop, 0.02 s as a semi-join); a subject is tested in its `NOT_NULL(_uri, _id)` form, since the rule does not sort an `IN` under `||`. Repeated rows keep the row loop (bag semantics). Shared variables between outer and inner scope produce FILTERs that enforce SPARQL's compatible join (§18.3): a side that can be unbound — a VALUES `UNDEF` cell, a sub-select column that can be unbound, a variable a failed OPTIONAL left unbound — passes when it is null (`row.n == null || row.n == doc.name`), and the variable then reads whichever side is bound (`NOT_NULL(existing, row.v)`); W3C `bindings/values4`, `5`, `7`, `8`. A VALUES block *before* the pattern that binds the same variable as a triple's subject or object keeps its `UNDEF` row too (the compatible-join row below; #100, fixed in #193). A trailing `VALUES` clause's rows can be passed as data instead of text, `translate(sparql, values=InlineValues(variables, rows))` with `URIRef`/`Literal` cells and `None` for `UNDEF` (#160). The query is still parsed by rdflib alone, with an empty data block (`VALUES (?a) { }`), and the rows are set on rdflib's own `ValuesClause` before `translateQuery`. So the algebra and the AQL are those of the same rows written as text, without the ~0.13 ms a row rdflib spends parsing them (1,000 rows: 126 ms as text, 3 ms as data). A query that already ends in `VALUES`, a row of the wrong width or given as a bare term, a cell of another type, variables given as one string, and a variable name that is not SPARQL's `VARNAME` are refused; any name a query can spell, `?straße` or `?1st`, can be given as data. | ✅ shipped | `tests/translate/subselect.yml` + `tests/translate/test_inline_values.py` (rows as data translate as written: 9 cases, the trailing-`VALUES` goldens of `subselect.yml` give their pinned AQL, a name is accepted exactly when rdflib's grammar would parse it, checked on every code point, and 18 refusals) + `tests/translate/test_translate_subselect_goldens.py` (Python interaction cases — class-bound subject, sibling sub-SELECTs alias disjointness, two-level nesting, `absorb_child` bind-collision guard); cross `tests/cross/test_bgp_select_cross.py::test_values_joins_match_oxigraph`, `tests/cross/test_partition_cross.py`. Live-executable without carve-out. |
+| **`MINUS` / `FILTER EXISTS` / `FILTER NOT EXISTS`** — all three share one AQL recipe: spawn a child `AqlQueryBuilder` over the inner pattern with the outer scope's `var_to_expr` pre-seeded so shared variables turn into equality FILTERs against the outer's expressions, short-circuit the child with `LIMIT 1 RETURN 1`, then probe with `LET <p> = LENGTH((<inner>))` and FILTER `<p> == 0` (MINUS / NOT EXISTS) or `<p> > 0` (EXISTS). MINUS honours the SPARQL 1.1 §8.3.4 disjoint-vars no-op (skips emission entirely when no variable the right side binds is bound by the outer pattern; a variable the right side only reads does not count, #216); NOT EXISTS does NOT (per §17.4.1.10) — the divergence is golden-tested explicitly. A probe also keeps the outer query's document subjects: one whose probe triple no domain routes is re-read in its class's collection, joined on its IRI under the class's tenant filter (#90). | ✅ shipped | `tests/translate/minus_exists.yml` + `tests/translate/test_translate_minus_exists_goldens.py` (3 Python interaction cases — multi-shared-var MINUS, NOT EXISTS in a compound `&&` FILTER, empty-BGP CONSTRUCT WHERE refusal); outer-typed subjects (#90) in `tests/translate/test_probe_subject_routing.py`. Live-executable without carve-out. |
 | **`CONSTRUCT WHERE { … }`** — template-less short-form (SPARQL 1.1 §16.2.1). The visitor walks every BGP descendant in the WHERE, collects its triples, and synthesises the implicit template before driving the existing `return_triples` path. | ✅ shipped | Bundled with the MINUS slice's golden tests above. |
-| **`UNION` + `AlternativePath` (`:p\|:q`)** — both lower to the same AQL recipe via a shared two-phase emitter in `arango_sparql.translate.union_paths`: (1) probe each arm in a throwaway child to collect its bound variables; (2) emit each arm again with the full union-schema projection (vars not bound in this arm get JSON `null`); then `FOR <row> IN UNION((arm1), (arm2), …)` at the outer scope. AlternativePath is desugared to a UNION of single-triple BGPs and routed through the same emitter, so `?s :p\|:q ?o` produces byte-for-byte identical AQL to the explicit `{ ?s :p ?o } UNION { ?s :q ?o }`. Outer-bound variables are pre-seeded into each arm's child visitor (mirrors MINUS / EXISTS / ToMultiSet), so shared variables become equality FILTERs into the outer scope's expressions. | ✅ shipped | `tests/translate/union_paths.yml` (5 cases) + `tests/translate/test_translate_union_paths_goldens.py` (3 Python interaction cases — explicit-UNION-vs-AlternativePath byte-equivalence, UNION inside a sub-SELECT, per-arm FILTER isolation). Live-executable without carve-out. |
-| **FILTER builtins: `IF`, `CONCAT`, `LANG`, `LANGMATCHES`** — direct AQL mappings in `_translate_expr`: `IF(c, a, b)` → `((c) ? (a) : (b))`, `CONCAT(...)` → AQL `CONCAT(...)` (rdflib stores variadic args as a Python list on `.arg`), `LANG(lit)` → `""` (PG/LPG storage carries no language metadata; spec-conformant for tag-less literals), `LANGMATCHES(tag, range)` → expanded RFC 4647 prefix match with the `"*"` wildcard special case. | ✅ shipped | `tests/translate/filter_builtins.yml` (5 cases) + `tests/translate/test_translate_filter_builtins_goldens.py` (3 Python interaction cases — CONCAT nested in IF, LANGMATCHES composed with `&&`, two BINDs sharing one empty-BGP opener). Live-executable without carve-out. |
+| **`UNION` + `AlternativePath` (`:p\|:q`)** — both lower to the same AQL recipe via a shared two-phase emitter in `arango_sparql.translate.union_paths`: (1) probe each arm in a throwaway child to collect its bound variables; (2) emit each arm again with the full union-schema projection (vars not bound in this arm get JSON `null`); then `FOR <row> IN UNION((arm1), (arm2), …)` at the outer scope. AlternativePath is desugared to a UNION of single-triple BGPs and routed through the same emitter, so `?s :p\|:q ?o` has the same arms as the explicit `{ ?s :p ?o } UNION { ?s :q ?o }`, but combines them with `UNION_DISTINCT`, where the explicit form keeps the bag `UNION`. Outer-bound variables are pre-seeded into each arm's child visitor (mirrors MINUS / EXISTS / ToMultiSet), so shared variables become equality FILTERs into the outer scope's expressions. | ✅ shipped | `tests/translate/union_paths.yml` (5 cases) + `tests/translate/test_translate_union_paths_goldens.py` (3 Python interaction cases — `UNION_DISTINCT` for a path against the bag `UNION` for the pattern, UNION inside a sub-SELECT, per-arm FILTER isolation). Live-executable without carve-out. |
+| **FILTER builtins: `IF`, `CONCAT`, `LANG`, `LANGMATCHES`** — direct AQL mappings in `_translate_expr`: `IF(c, a, b)` → `((c) ? (a) : (b))`, or, when the condition can be unbound or an error, a one-row subquery that keeps the result unbound, `CONCAT(...)` → AQL `CONCAT(...)` (rdflib stores variadic args as a Python list on `.arg`), `LANG(lit)` → `""` for a plain stored value (PG/LPG storage carries no language metadata; spec-conformant for tag-less literals) and the tag of a value stored or bound with one, `LANGMATCHES(tag, range)` → expanded RFC 4647 prefix match with the `"*"` wildcard special case. | ✅ shipped | `tests/translate/filter_builtins.yml` + `tests/translate/test_translate_filter_builtins_goldens.py` (3 Python interaction cases — CONCAT nested in IF, LANGMATCHES composed with `&&`, two BINDs sharing one empty-BGP opener). Live-executable without carve-out. |
 | **Empty-BGP scope opener** — SPARQL 1.1 §18.5 says the empty BGP is the *identity* for join (one empty solution mapping). AQL has no native empty iteration, so when `visit_BGP` encounters a triple-less node AND the builder has emitted no FOR yet, it opens a degenerate `FOR <empty_alias> IN [1]` so downstream Extend / Filter / Project clauses have somewhere to attach. When a sibling pattern has already opened a FOR (`Join(BGP[], BGP[triples])`, the common `Builtin_EXISTS` shape), the empty BGP becomes a true no-op — `visit_Join` reorders to walk non-empty arms first so this stays clean. | ✅ shipped | Bundled with the FILTER builtins goldens above. |
-| **Comprehensive FILTER builtin coverage** — 17 builtins added to `_translate_expr` in one slice: `DATATYPE`, `REPLACE`, `STRDT`, `STRLANG`, `STRBEFORE`, `STRAFTER`, `ENCODE_FOR_URI`, `COALESCE`, `ABS`/`CEIL`/`FLOOR`/`ROUND`, `NOW`/`YEAR`/`MONTH`/`DAY`/`HOURS`/`MINUTES`/`SECONDS`, `MD5`/`SHA1`/`SHA512`, `isURI`/`isIRI`/`isBLANK`/`isNUMERIC`. Each maps to an AQL builtin (`REGEX_REPLACE`, `ENCODE_URI_COMPONENT`, `NOT_NULL` — AQL has no `COALESCE`, `DATE_*` family, hash family) or a small expansion (`STRBEFORE`/`STRAFTER` via `FIND_FIRST` + `SUBSTRING`; `DATATYPE` synthesises XSD IRIs from the Python runtime type via an `IS_BOOL` → `IS_NUMBER` → `IS_STRING` cascade). `Builtin_SHA256` raises `UnsupportedSparqlError` rather than silently truncating SHA-512 — silent substitution would be a worse failure mode. | ✅ shipped | `tests/translate/builtin_megabundle.yml` (11 cases) + `tests/translate/test_translate_builtin_megabundle_goldens.py` (3 Python interaction cases — distinct-BNode-in-same-BGP no-join, cross-BGP BNode scope isolation, SHA-256 refusal). Live-executable without carve-out. |
+| **Comprehensive FILTER builtin coverage** — 17 builtins added to `_translate_expr` in one slice: `DATATYPE`, `REPLACE`, `STRDT`, `STRLANG`, `STRBEFORE`, `STRAFTER`, `ENCODE_FOR_URI`, `COALESCE`, `ABS`/`CEIL`/`FLOOR`/`ROUND`, `NOW`/`YEAR`/`MONTH`/`DAY`/`HOURS`/`MINUTES`/`SECONDS`, `MD5`/`SHA1`/`SHA256`/`SHA512`, `isURI`/`isIRI`/`isBLANK`/`isNUMERIC`. Each maps to an AQL builtin (`REGEX_REPLACE`, `ENCODE_URI_COMPONENT`, `NOT_NULL` — AQL has no `COALESCE`, `DATE_*` family, hash family) or a small expansion (`STRBEFORE`/`STRAFTER` via `FIND_FIRST` + `SUBSTRING`; `DATATYPE` synthesises XSD IRIs from the Python runtime type via an `IS_BOOL` → `IS_NUMBER` → `IS_STRING` cascade). `SHA384` raises `UnsupportedSparqlError`, since AQL has no such function — silent substitution would be a worse failure mode. | ✅ shipped | `tests/translate/builtin_megabundle.yml` + `tests/translate/test_translate_builtin_megabundle_goldens.py` (3 Python interaction cases — distinct-BNode-in-same-BGP no-join, cross-BGP BNode scope isolation, SHA-384 refusal). Live-executable without carve-out. |
 | **Aggregates and solution modifiers** — `COUNT(expr)` counts only the solutions where `expr` has a value (SPARQL 1.1 §18.5.1.2). AQL's `COUNT` and `COUNT_DISTINCT` count null, and an unbound variable is null, so `COUNT(expr)` emits `SUM(expr != null ? 1 : 0)` (read as `NOT_NULL(a, 0)` when ungrouped) and `COUNT(DISTINCT expr)` emits `UNIQUE(expr)` read as `LENGTH(REMOVE_VALUE(a, null))`; `COLLECT … WITH COUNT INTO` is kept only when every row binds the argument (`COUNT(*)`, or the identity of a document scanned at the top level). Aggregate arguments read the pre-COLLECT bindings (a COLLECT key alias is not visible inside `AGGREGATE`). `COUNT(DISTINCT *)` raises `UnsupportedSparqlError`. `DISTINCT` is applied before `LIMIT`/`OFFSET` at every level (`Slice(Distinct(…))`): a `RETURN DISTINCT` with a `LIMIT` is de-duplicated in a subquery and sliced outside it. Ungrouped `SUM`/`AVG` are read as 0 when the group has no rows (one `COUNT(1)` beside them): SPARQL's Sum and Avg of an empty group are 0, AQL's are null (#49). Over rows, AQL's `SUM`/`AVG` are null when a value is not a number, as SPARQL's are an error, so that null is not read as 0 and the result can be unbound, joined and compared as such (#237). A Sample is a COLLECT key only when it samples a GROUP BY variable; an explicit `SAMPLE` of anything else is an aggregate (`MAX`, which skips null as SPARQL's Sample skips an unbound value) (#58). Every GROUP BY term is a COLLECT key, projected or not: rdflib synthesises a Sample only for the GROUP BY variables a query projects, so an unprojected variable or an expression (`GROUP BY STR(?d)`) gets a key of its own, translated before the COLLECT; dropping it merges groups the query keeps apart (LDBC IC5). An unbound value inside a `SUM`/`AVG`/`MIN`/`MAX`/`GROUP_CONCAT` group is an error that makes the result unbound (SPARQL 1.1 §18.5.1): for an argument that can be unbound — an OPTIONAL binding, a UNION arm's gap, a VALUES `UNDEF`, a sub-select column, or an expression whose AQL can be null (one over such a value, or arithmetic, which `1/0` or a non-number makes null, #237) — the group's nulls are counted beside the aggregate and the read is null when there are any; a required triple's stored `null` is no triple and is still skipped (#59). After the COLLECT only its keys and aggregates are in scope (§18.2.4.1): a trailing `VALUES` on a pattern variable that is no key joins every solution, one per VALUES row, as pyoxigraph reads it (#116). | ✅ shipped (#39, #46, #49, #58, #59, #116, #237) | `tests/translate/aggregate.yml`, `bgp_select.yml`, `order_by.yml`, `subselect.yml`; cross `tests/cross/test_bgp_select_cross.py`; live `tests/integration/test_count_bound_values_live.py`, `tests/integration/test_distinct_limit_live.py`, `tests/integration/test_group_by_keys_live.py`, `tests/integration/test_aggregate_errors_live.py`; cross `tests/cross/test_aggregate_errors_cross.py`; interpreter `tests/helpers/test_aql_interp_aggregates.py` |
 | **BNode existential substitution** — SPARQL 1.1 §17.4.1.10 / §18.5: blank nodes in query patterns are existentially-quantified variables scoped to the BGP. rdflib does not auto-substitute these; `visit_BGP` does the rewrite before triple emission, mapping each unique BNode label within the BGP to a freshly-minted internal `Variable` (`_bn_<bgp_id>_<label>`). Scope is per-BGP via a `bgp_counter` on `_BindingState`: same label in different BGPs (e.g. across UNION arms) gets distinct internal names so cross-BGP joins do NOT fire. Predicate-position BNodes are left alone (invalid SPARQL grammar). | ✅ shipped | Bundled with the FILTER builtins goldens above. |
-| **Named-graph dispatch** — `GRAPH <iri> { … }` and `GRAPH ?g { … }` are supported through a per-document `_graph` attribute convention. `visit_Graph` pushes the named-graph term (constant `URIRef` or `Variable`) onto a `graph_scope` stack on `_BindingState`; every FOR opened inside the scope consults `_apply_graph_scope`, which attaches `FILTER alias.<graph_field> == @g` for constant IRIs or binds `?g` to `alias.<graph_field>` for variables (sibling FORs in the same scope inherit the binding and emit equality filters, so SPARQL's "same graph variable means same graph" semantics is preserved). A document read outside a `GRAPH` scope is not reused inside it, nor one read inside it outside (#119): one IRI is a document per graph, so a subject crossing the boundary keeps its value and is joined on its IRI under the scope it is read in (`:s :name ?n . GRAPH :g { :s :name ?m }` reads `?m` from `:g`'s copy). A subject whose property declares no domain is re-read in the collection its outer document is in, not the default collection, which may not hold it; that home does not stop a routed read of every store on a mapping with a triples table (#191), so `?c a :Company GRAPH :g2 { ?c :email ?m }` also reads `:g2`'s triples-table rows (#90); UNION arms, OPTIONAL bodies and probes opened inside a scope see only its documents. `GRAPH ?g` ranges over the named graphs only (SPARQL 1.1 §13.3): a document whose `_graph` is null is in the default graph, so inside `GRAPH ?g` the scan that first binds `?g` filters it out (`FILTER alias.<graph_field> != null`); later scans join on that graph (`alias.<graph_field> == <?g>`). Before #195 the default graph's documents matched with `?g` unbound (#106 reported the same). `GRAPH <iri>` needed no change, since its equality filter never matches null. What the scope reaches: every collection scan (`_open_collection`: type patterns, attribute reads, triples-table reads), the far vertex of an edge walk, the copy lookups of an IRI stored as several documents, DESCRIBE, UNION arms, a MINUS / EXISTS probe, an OPTIONAL body (inline, as a correlated subquery, or as the triples-table scan) and a sub-SELECT. Before #195 the probe, the triples-table OPTIONAL scan and the sub-SELECT read every graph, and the OPTIONAL subquery read any named graph (it hid `?g` from the body as an unshared variable, #125's rule; review of #198), so `GRAPH ?g { ?s :email ?e FILTER EXISTS { ?s :name ?n } }` passed on a `:name` stored in another graph. A `?g` that an OPTIONAL or VALUES `UNDEF` *outside* the GRAPH can leave unbound joins any named graph and takes it (SPARQL 1.1 §18.3). A sub-SELECT inside `GRAPH ?g` is matched in the graph under an internal variable (`_graph_<n>`), so a `?g` of its own stays its own (W3C `subquery/sq03`) and a projected one joins the graph (`sq02`): after a pattern that binds `?g` it is correlated with that graph, so its LIMIT or GROUP BY runs per graph; first in the group it projects the graph each row came from, which binds `?g` (`sq01`–`sq05`). This follows SPARQL 1.1 §18.6, which evaluates the group once per named graph, as rdflib does; pyoxigraph evaluates a sub-SELECT in `GRAPH ?g` over all named graphs at once and joins afterwards, so rdflib is the oracle for these cases. Refused (`E_SPARQL_UNSUPPORTED`) rather than answered wrongly, since each would need the list of named graphs or a per-graph evaluation the translation does not do: a `GRAPH ?g` group that binds `?g` only inside an OPTIONAL or not at all (a group of OPTIONAL, FILTER, BIND or a nested `GRAPH <iri>`), one whose OPTIONAL binds `?g` before its first required pattern (`GRAPH ?g { OPTIONAL { ?s :knows ?x } ?s :email ?e }`; inside a sub-SELECT first in the group as well), an OPTIONAL before the group's first required pattern when `?g` could be unbound on entry (after `VALUES ?g { UNDEF }` or an OPTIONAL outside that binds `?g`; a required pattern first is answered), a sub-SELECT with LIMIT, OFFSET or an aggregate before any pattern of the group binds `?g`, and an OPTIONAL over a triples table before `?g` is bound. Known limits: with `?g` already bound, an OPTIONAL first in the group leaves its subject unbound where it has no match, and the PG/LPG join of an unbound subject is #193's (`VALUES ?g { :g1 :g3 } GRAPH ?g { OPTIONAL { ?s :knows ?x } ?s :email ?e }` loses the `:g3` row there; RPT answers it); a graph that is not in the dataset still gives a row where the group needs none from the data (`GRAPH :nope { OPTIONAL { :a :email ?e } }`, or `VALUES ?g { :nope }` before such a group, return one row instead of none; it needs the list of named graphs, and was so before #195); an edge document's own `_graph` is not tested, only the vertices', and `?s ?p ?o` inside GRAPH does not test the far vertex of an edge it walks; a group holding only an OPTIONAL (`{ ?s :email ?e } { OPTIONAL { ?s :name ?n } }`, inside or outside GRAPH) is translated as a left join of the outer pattern rather than evaluated on its own (#194). Storage knobs on `SchemaResolver`: `graph_field` (default `"_graph"`) renames the per-document attribute; `default_graph_includes_named` (default `True` for v0.9 backward-compat) flips between lax (no filter outside a GRAPH wrapper) and strict (`FILTER alias.<graph_field> == null` outside). The wildcard-predicate skip list at `variable_predicates.SYSTEM_ATTRIBUTES_TO_SKIP` is dynamically extended with `resolver.graph_field` so `?s ?p ?o` never surfaces the named-graph IRI as a triple predicate. Layout-uniform — the same code path serves PG, LPG, and RPT collections because the layout-specific work already lives in the resolver. Storage-model rationale, alternatives considered (per-collection mapping, deferred design doc), and reversibility analysis are captured in [`docs/architecture/decisions/0001-named-graphs-per-document.md`](./decisions/0001-named-graphs-per-document.md). | ✅ shipped | `tests/translate/named_graphs.yml` (7 YAML cases covering constant/variable IRIs, multi-triple subject reuse, implicit graph joins across subjects, inside/outside mixing under lax mode, GRAPH inside sub-SELECT, and wildcard-predicate skip-list cooperation) + `tests/translate/test_translate_named_graphs_goldens.py` (3 Python interaction cases — strict-mode null filter, strict-mode no-double-filter inside GRAPH, custom-`graph_field` dual-propagation into filter AND skip list); the refusals in `tests/translate/test_graph_scope.py`. **Binding parity** on PG, LPG and RPT (the default graph plus named graphs, and one IRI's triples split across graphs) vs pyoxigraph, or rdflib for a sub-SELECT inside `GRAPH ?g`, in `tests/cross/test_named_graph_scope_cross.py` and live on ArangoDB in `tests/integration/test_named_graph_scope_live.py`; #106's cases (`graph_var_type`, `graph_exists_inside_graph`, `ng_graph_var_reverse`) in `tests/cross/test_multi_document_iri_cross.py` and its live twin. |
+| **Named-graph dispatch** — `GRAPH <iri> { … }` and `GRAPH ?g { … }` are supported through a per-document `_graph` attribute convention. `visit_Graph` pushes the named-graph term (constant `URIRef` or `Variable`) onto a `graph_scope` stack on `_BindingState`; every FOR opened inside the scope consults `_apply_graph_scope`, which attaches `FILTER alias.<graph_field> == @g` for constant IRIs or binds `?g` to `alias.<graph_field>` for variables (sibling FORs in the same scope inherit the binding and emit equality filters, so SPARQL's "same graph variable means same graph" semantics is preserved). A document read outside a `GRAPH` scope is not reused inside it, nor one read inside it outside (#119): one IRI is a document per graph, so a subject crossing the boundary keeps its value and is joined on its IRI under the scope it is read in (`:s :name ?n . GRAPH :g { :s :name ?m }` reads `?m` from `:g`'s copy). A subject whose property declares no domain is re-read in the collection its outer document is in, not the default collection, which may not hold it; that home does not stop a routed read of every store on a mapping with a triples table (#191), so `?c a :Company GRAPH :g2 { ?c :email ?m }` also reads `:g2`'s triples-table rows (#90); UNION arms, OPTIONAL bodies and probes opened inside a scope see only its documents. `GRAPH ?g` ranges over the named graphs only (SPARQL 1.1 §13.3): a document whose `_graph` is null is in the default graph, so inside `GRAPH ?g` the scan that first binds `?g` filters it out (`FILTER alias.<graph_field> != null`); later scans join on that graph (`alias.<graph_field> == <?g>`). Before #195 the default graph's documents matched with `?g` unbound (#106 reported the same). `GRAPH <iri>` needed no change, since its equality filter never matches null. What the scope reaches: every collection scan (`_open_collection`: type patterns, attribute reads, triples-table reads), the far vertex of an edge walk, the copy lookups of an IRI stored as several documents, DESCRIBE, UNION arms, a MINUS / EXISTS probe, an OPTIONAL body (inline, as a correlated subquery, or as the triples-table scan) and a sub-SELECT. Before #195 the probe, the triples-table OPTIONAL scan and the sub-SELECT read every graph, and the OPTIONAL subquery read any named graph (it hid `?g` from the body as an unshared variable, #125's rule; review of #198), so `GRAPH ?g { ?s :email ?e FILTER EXISTS { ?s :name ?n } }` passed on a `:name` stored in another graph. A `?g` that an OPTIONAL or VALUES `UNDEF` *outside* the GRAPH can leave unbound joins any named graph and takes it (SPARQL 1.1 §18.3). A sub-SELECT inside `GRAPH ?g` is matched in the graph under an internal variable (`_graph_<n>`), so a `?g` of its own stays its own (W3C `subquery/sq03`) and a projected one joins the graph (`sq02`): after a pattern that binds `?g` it is correlated with that graph, so its LIMIT or GROUP BY runs per graph; first in the group it projects the graph each row came from, which binds `?g` (`sq01`–`sq05`). This follows SPARQL 1.1 §18.6, which evaluates the group once per named graph, as rdflib does; pyoxigraph evaluates a sub-SELECT in `GRAPH ?g` over all named graphs at once and joins afterwards, so rdflib is the oracle for these cases. Refused (`E_SPARQL_UNSUPPORTED`) rather than answered wrongly, since each would need the list of named graphs or a per-graph evaluation the translation does not do: a `GRAPH ?g` group that binds `?g` only inside an OPTIONAL or not at all (a group of OPTIONAL, FILTER, BIND or a nested `GRAPH <iri>`), one whose OPTIONAL binds `?g` before its first required pattern (`GRAPH ?g { OPTIONAL { ?s :knows ?x } ?s :email ?e }`; inside a sub-SELECT first in the group as well), an OPTIONAL before the group's first required pattern when `?g` could be unbound on entry (after `VALUES ?g { UNDEF }` or an OPTIONAL outside that binds `?g`; a required pattern first is answered), a sub-SELECT with LIMIT, OFFSET or an aggregate before any pattern of the group binds `?g`, and an OPTIONAL over a triples table before `?g` is bound. Known limits: with `?g` already bound, an OPTIONAL first in the group leaves its subject unbound where it has no match, and the PG/LPG join of an unbound subject is #193's (`VALUES ?g { :g1 :g3 } GRAPH ?g { OPTIONAL { ?s :knows ?x } ?s :email ?e }` loses the `:g3` row there; RPT answers it); a graph that is not in the dataset still gives a row where the group needs none from the data (`GRAPH :nope { OPTIONAL { :a :email ?e } }`, or `VALUES ?g { :nope }` before such a group, return one row instead of none; it needs the list of named graphs, and was so before #195); an edge document's own `_graph` is not tested, only the vertices', and `?s ?p ?o` inside GRAPH does not test the far vertex of an edge it walks; a group holding only an OPTIONAL (`{ ?s :email ?e } { OPTIONAL { ?s :name ?n } }`, inside or outside GRAPH) is translated as a left join of the outer pattern rather than evaluated on its own (#194). Storage knobs on `SchemaResolver`: `graph_field` (default `"_graph"`) renames the per-document attribute; `default_graph_includes_named` (default `True` for v0.9 backward-compat) flips between lax (no filter outside a GRAPH wrapper) and strict (`FILTER alias.<graph_field> == null` outside). The wildcard-predicate skip list at `variable_predicates.SYSTEM_ATTRIBUTES_TO_SKIP` is dynamically extended with `resolver.graph_field` so `?s ?p ?o` never surfaces the named-graph IRI as a triple predicate. Layout-uniform — the same code path serves PG, LPG, and RPT collections because the layout-specific work already lives in the resolver. Storage-model rationale, alternatives considered (per-collection mapping, deferred design doc), and reversibility analysis are captured in ADR-0001 (Appendix B.1). | ✅ shipped | `tests/translate/named_graphs.yml` (covering constant/variable IRIs, multi-triple subject reuse, implicit graph joins across subjects, inside/outside mixing under lax mode, GRAPH inside sub-SELECT, and wildcard-predicate skip-list cooperation) + `tests/translate/test_translate_named_graphs_goldens.py` (3 Python interaction cases — strict-mode null filter, strict-mode no-double-filter inside GRAPH, custom-`graph_field` dual-propagation into filter AND skip list); the refusals in `tests/translate/test_graph_scope.py`. **Binding parity** on PG, LPG and RPT (the default graph plus named graphs, and one IRI's triples split across graphs) vs pyoxigraph, or rdflib for a sub-SELECT inside `GRAPH ?g`, in `tests/cross/test_named_graph_scope_cross.py` and live on ArangoDB in `tests/integration/test_named_graph_scope_live.py`; #106's cases (`graph_var_type`, `graph_exists_inside_graph`, `ng_graph_var_reverse`) in `tests/cross/test_multi_document_iri_cross.py` and its live twin. |
 | **Caller-registered predicates (magic properties)** (issue #102) — a caller registers a handler per predicate IRI (`SchemaResolver(predicates={iri: handler})`); the library knows no such namespace. Jena's list shape is read on both sides, `(?entity ?score) <p> (:property "terms" 10)`; the blank-node `rdf:first` / `rdf:rest` cells are collected back before blank nodes become variables. The handler receives the subject list, the arguments, the entity's class and collection, and the searched property's physical mapping, and returns a `LoopPlan`: the entity's loop may iterate another source (an ArangoSearch view) with `SEARCH` / `OPTIONS`, add `SORT` and `LIMIT` (applied right after the loop opens, so they count the entity's own matches; refused unless it is the query's first loop), and bind its subject-list variables. A sorted loop is written in the one form ArangoDB serves from a vector index: the tests on the entity's document (class discriminator, graph and tenant scope) are one `FILTER` before the `SORT`, and a score that is both sorted by and bound is one `LET`; ArangoDB fails any other form (ERR 1554). A loop over another source than the class's collection (a view can link several) is held to that collection by the seam itself (`IS_SAME_COLLECTION`, before the plan's `SORT` / `LIMIT`), whatever the handler restricts; on the collection itself nothing is added, so a vector index still serves its `SORT`. Everything goes through bind parameters (`LoopEmitter`). The entity must be opened by a type pattern of a collection-mapped class in the same group; anything else raises `E_PREDICATE`. An unregistered IRI is an ordinary predicate, except in two reserved namespaces, where no stored property belongs and a misspelt name used to scan a collection per list cell and answer nothing: `urn:arango-sparql:fn#`, this project's search predicates (`E_PREDICATE`, naming the closest registered one), and `http://www.opengis.net/def/function/geosparql/`, GeoSPARQL's functions (`E_GEO`; §6.9.2 lists the supported ones, which are called in an expression). Such a name is refused as a predicate or in a property path, and so is a function that does not exist, anywhere in the query except a `CONSTRUCT` template (`translate/extension_iris.py`). A registered predicate inside a property path is refused too (`E_PREDICATE`): a path reads stored attributes, so the handler would never see it. `text_match_handler(indexes)` is a ready handler: every term, tokenized by the view's analyzer, must occur in the searched property's field, and terms the analyzer keeps no token of (`?`, an emoji, `²`) match nothing rather than every document (issue #159; a guard in `SEARCH`, since only the analyzer can say which terms those are); `?score` is BM25; a limit keeps the best-scored matches. Implemented in `translate/predicates.py`. | ✅ shipped | `tests/translate/test_extension_iris.py` (reserved names, in every position); `tests/translate/test_predicates.py` (the text handler and a nearest-neighbour handler written as a caller would, whole AQL and bind variables pinned, every refusal); live on ArangoDB in `tests/integration/test_predicates_live.py` (every term required, stemming and case folding, the search stays in its entity's collection, empty result, terms with no token match nothing with or without a limit, BM25 ordering, limit, join with the rest of the pattern) and, on a server with vector indexes, `tests/integration/test_vector_predicates_live.py` (the nearest-neighbour handler: scores, class and graph scope, index use) |
 | **Federated `SERVICE`** — out of scope (see §2) | ❌ won't fix in v1 | — |
 
@@ -1639,9 +1658,10 @@ the cross-test interpreter refuses. PR #73 and issues #75 and #76; goldens in
 
 When the resolver can do the right thing but the operator probably wants
 to know, it emits a `W_SCHEMA_*` advisory rather than throwing. Surfaced
-via `TranslateResponse.schema_warnings` (separate from operational
-`warnings`) so the UI can render them in a dedicated "schema-mapping
-advisories" panel. A result carries the advisories of its own
+via `TranslateResponse.schema_warnings`, and also in `warnings` beside the
+operational ones, which is the list the UI shows (§10.5). Codes that come from
+acquiring the schema (`W_SCHEMA_HEURISTIC_FALLBACK`, `W_ANALYZER_ADVISORY`)
+appear only in the `warnings` of the `/schema/*` routes. A result carries the advisories of its own
 translation, once each, whether the resolver is new or reused
 (`SchemaResolver.collecting_warnings`): a resolution served from the
 resolver's cache reports its advisories again, and an earlier
@@ -1657,14 +1677,18 @@ route's `X-Schema-Warnings-Count` is the count of the translation's
 | Code | Trigger |
 | --- | --- |
 | `W_SCHEMA_UNMAPPED_IRI` | A predicate IRI is not declared in the ontology. Resolver falls back to the IRI's local name as the AQL attribute. An attribute name AQL cannot take bare (not an identifier, `_2`-shaped, or an AQL keyword; §6.6.1) is emitted **backtick-quoted** (`` doc.`phys:typeValue` ``), and `HAS()` receives it as a bind variable; a name containing a backtick or backslash cannot be quoted safely and raises `E_SPARQL_UNSUPPORTED` — never bare, invalid AQL (`translate/builder.py::attribute_ref`, mirroring `arango-cypher-py`'s escaped-name rule). In NL generation a fallback name containing `:` is rejected instead (§7.3.2). |
+| `W_SCHEMA_UNMAPPED_CLASS` | A class IRI the query names is not declared in the ontology. |
+| `W_SCHEMA_AMBIGUOUS_ATTRIBUTE` | Two declared properties share a stored attribute, so a variable predicate reports one IRI for both (the lexically smallest; §6.6). |
+| `W_SCHEMA_UNDECLARED_DOMAIN_CLASS`, `W_SCHEMA_UNDECLARED_RANGE_CLASS` | A property's `rdfs:domain` or `rdfs:range` names a class the ontology does not declare. |
+| `W_SCHEMA_INVALID_COLLECTION`, `W_SCHEMA_INVALID_EDGE_COLLECTION`, `W_SCHEMA_INVALID_FIELD` | An imported OWL document maps a class, relationship or property to a name ArangoDB could not hold (`/mapping/import-owl`). |
 | `W_SCHEMA_DEFAULT_COLLECTION` | A class is declared `owl:Class` but lacks `phys:collectionName`. Resolver falls back to the IRI's local name as the collection name. |
-| `W_SCHEMA_RPT_INFERRED` | The RPT detector flagged a collection as triples-shaped but the OWL ontology did not declare it as such. Resolver treats it as RPT and surfaces this so the operator can either accept the inference or annotate the OWL. |
-| `W_SCHEMA_HYBRID_DETECTED` | The mapping contains entities of two or more `style` values (e.g. one `RPT` + one `LABEL`). Informational only; useful for the UI banner. |
-| `W_SCHEMA_HEURISTIC_FALLBACK` | The mapping was acquired heuristically because `arangodb-schema-analyzer` was not importable (`SCHEMA_ANALYZER_REQUIRED=false`) or because a transient analyzer error fell back per `ARANGO_SPARQL_ALLOW_HEURISTIC=true`. Pairs with the route-layer `503` only when both opt-outs are off (see §6.3.4). |
-| `W_ANALYZER_ADVISORY` | Carries a free-text advisory the analyzer attached to its own `metadata.warnings` as a bare string (e.g. "LLM provider not configured; using heuristic baseline inference"). `acquire_mapping_bundle` normalizes such strings into this `{code, message}` shape at the bundle boundary so a string advisory cannot fail the `list[dict]` response-model validation (which previously surfaced as an opaque `500` on `/schema/introspect` against a fresh database). Informational only. |
-| `W_SCHEMA_LOW_CONFIDENCE` | `metadata.confidence < 0.5`; the operator should review the mapping before relying on it for a production workload. |
-| `W_SCHEMA_DRIFT_STATS` | `/schema/status` detected a counts-fingerprint change since last refresh. Cardinality-aware planning may be stale. |
-| `W_SCHEMA_DRIFT_SHAPE` | `/schema/status` detected a shape-fingerprint change since last refresh. The mapping itself is stale; a re-acquire is recommended. |
+| `W_SCHEMA_RPT_INFERRED` | **Not built.** The RPT detector flagged a collection as triples-shaped but the OWL ontology did not declare it as such. Resolver treats it as RPT and surfaces this so the operator can either accept the inference or annotate the OWL. |
+| `W_SCHEMA_HYBRID_DETECTED` | **Not built.** The mapping contains entities of two or more `style` values (e.g. one `RPT` + one `LABEL`). Informational only; useful for the UI banner. |
+| `W_SCHEMA_HEURISTIC_FALLBACK` | The mapping was acquired heuristically because `arangodb-schema-analyzer` was not importable (`SCHEMA_ANALYZER_REQUIRED=false`) or the request asked for `strategy=heuristic` (§6.3.4). |
+| `W_ANALYZER_ADVISORY` | Carries a free-text advisory the analyzer attached to its own `metadata.warnings` as a bare string. (Its notice that no LLM is configured has its own code, `ANALYZER_BASELINE_NO_LLM`, §6.3.2.) `acquire_mapping_bundle` normalizes such strings into this `{code, message}` shape at the bundle boundary so a string advisory cannot fail the `list[dict]` response-model validation (which previously surfaced as an opaque `500` on `/schema/introspect` against a fresh database). Informational only. |
+| `W_SCHEMA_LOW_CONFIDENCE` | **Not built.** `metadata.confidence < 0.5`; the operator should review the mapping before relying on it for a production workload. |
+| `W_SCHEMA_DRIFT_STATS` | **Not built.** `/schema/status` detected a counts-fingerprint change since last refresh. Cardinality-aware planning may be stale. |
+| `W_SCHEMA_DRIFT_SHAPE` | **Not built.** `/schema/status` detected a shape-fingerprint change since last refresh. The mapping itself is stale; a re-acquire is recommended. |
 | `W_SCHEMA_URI_INDEX_MISSING` | A union read checks a later member's rows for a copy in an earlier member by `_uri` (§6.1, #124), reads an attribute from every copy of a union row's IRI (§6.1, #147), or a `DESCRIBE <iri>` looks the IRI up in a collection (§6.1, #150), and the schema analysis shows that collection has no persistent, hash or skiplist index whose first field is `_uri`, so it is scanned once per row or per DESCRIBE. Names the collection; add the index, then refresh the analysis. Reported only from a mapping that lists indexes (the service's analysis, or an analyzer-written reverse CSI). |
 | `W_SCHEMA_GEO_INDEX_MISSING` | A `FILTER` requires a geo test an index could serve (§6.9.2), and the schema analysis shows the collection has no geo index on that one attribute, so every document is tested. Names the collection and the attribute; add the index with `geoJson: true`, then refresh the analysis. Reported from the same mappings as `W_SCHEMA_URI_INDEX_MISSING`. |
 
@@ -1691,7 +1715,8 @@ session (`_Session.graph_name`), set via `POST /session/graph`
 Binding `null` (or omitting it) clears the scope back to "all
 collections". Every schema-consuming route (`/schema/*`, `/translate`,
 `/execute`, `/nl-*`) reads `getattr(session, "graph_name", None)` and
-threads it through `acquire_mapping_bundle(..., graph_name=…)`.
+filters the cached whole-database mapping to it
+(`scope_bundle_to_graph`).
 
 **Down-select algorithm** (`arango_sparql/schema/graph_scope.py`,
 `scope_bundle_to_graph`): given an acquired `MappingBundle` and a graph
@@ -1711,15 +1736,13 @@ If the graph cannot be resolved by either path the bundle is returned
 **unscoped** (fail-open to "all collections") rather than erroring — a
 missing/renamed graph degrades to the pre-existing behaviour.
 
-**Cache keying.** Scoped bundles must not collide with the full-database
-bundle in the schema cache. `_get_or_acquire` keys cache entries with
-`_scoped_cache_key(db_name, graph_name)` → `"<db>"` when unscoped,
-`"<db>::graph::<name>"` when scoped, so each scope has its own cache
-slot and drift fingerprint.
+**Caching.** A scope is not a cache entry of its own. The cache holds the
+whole-database mapping under the database name, and the scoped view is filtered
+from it on each read (§6.3.3), so binding a graph never starts another analysis.
 
 **UI.** The workbench surfaces this as a `GraphSelector` pill in the
-header (mirrors `TenantSelector`): "All collections" plus one entry per
-named graph with its vertex/edge counts. Selecting one calls
+header: "All collections" plus one entry per
+named graph with its collection counts. Selecting one calls
 `POST /session/graph` then re-acquires the (now scoped) schema (§10.13).
 
 ### 6.9 Search extensions: text, geospatial and vector
@@ -1784,7 +1807,10 @@ pyoxigraph's, with and without a geo index, in
 - **The constant is written in the call.** A variable bound to a WKT constant
   by `BIND` or `VALUES` is refused in either place: AQL would see a string. A
   template blank (`bindings=`) is replaced before translation, so it may stand
-  for the constant.
+  for the constant. **As built,** the first argument is checked only against the
+  variable that was given the constant. One that takes it over through a second
+  `BIND`, or an `IF`, is not refused: the function has no value, so a `FILTER`
+  on it finds no rows.
 - **`geof:distance` is a number** (`xsd:double`) and MAY be used wherever a
   number may: `FILTER`, `BIND`, `ORDER BY`, arithmetic. The other three are
   `xsd:boolean`. The distance is the great-circle distance on ArangoDB's
@@ -1913,7 +1939,10 @@ keys on a CSI property mapping are those proposed in arango-schema-analyzer
   answered. A property stored as WKT text is refused, because ArangoDB answers
   null for it. So is one with `model: planar` or an SRID other than 4326, whose
   coordinates are not longitudes and latitudes. A geometry held in a triples
-  table (`RPT`) is refused (✅): its value is a string.
+  table (`RPT`) is refused: its value is a string. **As built,** this holds for
+  the variable the triple binds. Under another name (`BIND(?loc AS ?g)`, or
+  `(?loc AS ?g)` in a sub-select) it is not refused: the function has no value,
+  so a `FILTER` on it finds no rows.
 - A property used in a `geof:` function with no `geometry` declaration is read
   as GeoJSON, so that a mapping written before this section works. An array
   there has no value: nothing says which coordinate comes first, and ArangoDB
@@ -1944,12 +1973,12 @@ deliberate differences enumerated below.
 
 | Concern | Decision |
 | --- | --- |
-| Output language | SPARQL 1.1 SELECT/ASK (CONSTRUCT/DESCRIBE only when those visitors ship); SPARQL Update is **rejected** at the route layer — `/nl-translate` is read-only |
-| Schema delivery to the LLM | **Conceptual-only summary** — class IRIs (with `rdfs:label`), object properties (with `domain` / `range`), and datatype properties (with `domain` / `xsd:` datatype). Mirrors `arango-cypher-py`'s `_build_schema_summary`. **Never** sends physical mapping details (collection names, `typeField`/`typeValue`, `triplesCollection`, etc.) — those are physics, not vocabulary. Per §17.4 this is a hard privacy boundary, not a convention. |
-| LLM prompt-prefix caching | Schema block placed first in the prompt so OpenAI prefix cache (≥1024 tokens) hits across NL turns; Anthropic prompt is split at `## Examples` for the same reason. `NL2SparqlResult` carries `prompt_tokens` and `cached_tokens` so the UI can surface cache-hit ratio. |
+| Output language | Any SPARQL 1.1 query form. A generated SPARQL Update fails translation (422, §8.6 T9), so `/nl-translate` is read-only |
+| Schema delivery to the LLM | The ontology Turtle **as supplied, including its `phys:` storage annotations** (collection names, mapping styles), then a conceptual summary (§7.2) that carries none. The system prompt says `phys:` terms are not data. No stored values, rows or credentials are sent. **Not built:** removing the `phys:` annotations before the call (§17.4). |
+| LLM prompt-prefix caching | The stable system text and the ontology come first, so OpenAI's automatic prefix cache (≥1024 tokens) hits across NL turns. The Anthropic client sets no `cache_control`, so nothing is cached there. `cached_tokens` is on the `llm_call` log line (§9.2), not in the response. |
 | Repair loop | Up to `max_repairs` round-trips per request (default 2, at most 5, lowered by the operator's `NL2SPARQL_MAX_REPAIRS_CAP`; see §7.3 for the algorithm and the budget). Each repair feeds the LLM the previous SPARQL plus the `SparqlError.code` + sanitised message. |
 | Provider selection | Env-driven. `NL2SPARQL_PROVIDER` takes precedence over the Cypher-style `LLM_PROVIDER` so a single-shell setup that already configured the Cypher service doesn't need duplicate vars. |
-| Cost accounting | Per-call USD estimate via a static pricing table (`cost.py`); the response surfaces `cost_usd` so the UI can render running totals; the metric `arango_sparql_llm_cost_usd_total` (§9.5) is the per-tenant aggregator. |
+| Cost accounting | Per-call USD estimate via a static pricing table (`cost.py`); the response surfaces `cost_usd` so the UI can render running totals; the metric `arango_sparql_llm_cost_usd_total` (§9.5) is the running total by provider and model (no tenant label). |
 | Failure-as-outcome | Pipeline returns `PipelineOutcome` with empty `aql` + `W_NL_TRANSLATION_FAILED` warning rather than throwing. The route layer maps empty-AQL outcomes to a 422 with the same provenance fields as success, plus `warnings` holding only server-written warnings (today `W_NL_REPAIRS_CAPPED`); failure text reaches the 422 only sanitised, as `error`. |
 
 ### 7.2 Prompt structure
@@ -1960,23 +1989,23 @@ Every NL call assembles the prompt from four blocks **in this order**
 ```text
 1. SYSTEM block
    ─────────────
-   "You are a SPARQL 1.1 translator. Output ONLY a SPARQL SELECT or
-    ASK query in a fenced ```sparql block. Never explain. Never use
-    SPARQL Update forms (INSERT, DELETE, …). Use only IRIs declared
-    in the schema below."
+   "You are a SPARQL 1.1 expert. …" with the rules: only classes and
+    properties the ontology or the summary declares, `phys:` terms are
+    not data, SPARQL 1.1 only, declared prefixes, one query in a fenced
+    ```sparql block (`prompt.py::_SYSTEM_PROMPT`).
 
-2. SCHEMA block (conceptual-only — see §17.4)
-   ──────────────────────────────────────────
-   The ontology Turtle, then a "## Schema summary" built from the
+2. SCHEMA block (see §17.4)
+   ────────────────────────
+   The ontology Turtle as supplied, then a "## Schema summary" built from the
    analyzer's mapping — each class with up to 8 of its data properties,
    then each relationship, all as prefixed names in the ontology's `:`
-   namespace (no collection names, mapping styles or phys: terms):
+   namespace (the summary has no collection names, mapping styles or phys: terms):
      :Person — :name, :email
      :Organization — :name
      ?a :worksFor ?b   (?a a :Person ; ?b a :Organization)
 
-3. EXAMPLES block (5–10 hand-curated NL ⇄ SPARQL pairs;
-   ─────────────  shape-matched to the active schema's class types)
+3. EXAMPLES block (up to 3 NL ⇄ SPARQL pairs, retrieved for the
+   ─────────────  question from `nl2sparql/fewshot_bank.yml`)
    Q: List all people who work for "Acme".
    A: ```sparql
       PREFIX : <https://example.com/>
@@ -1987,15 +2016,11 @@ Every NL call assembles the prompt from four blocks **in this order**
 
 4. USER block
    ──────────
-   Q: <user's natural-language question>
-   A:
+   <user's natural-language question, plus the error on a repair>
 ```
 
-Blocks 1–3 are deterministic given the active schema (cache-friendly).
-Block 4 is the only per-turn novel content. OpenAI honours prefix
-caching at the `system+user[0]` boundary (≥ 1024 tokens); Anthropic's
-prompt-caching beta honours explicit `<<<cache>>>` markers placed at
-the end of block 3.
+Blocks 1 and 2 are the same for every question on a schema, so a provider's
+prefix cache can reuse them. Blocks 3 and 4 change with the question.
 
 The schema summary is rendered by
 `arango_sparql.nl2sparql.schema_summary.build_schema_summary(bundle, namespace=…)`,
@@ -2009,8 +2034,8 @@ on prod.demo `IAM` (1,576 fields) the model guessed `:fileName` (0 rows) where
 the summary gives `:file_name` (the real answer). From 0.15.1 the OWL declares
 every field as `owl:DatatypeProperty` (a union domain when several classes
 share a name); the summary remains the compact per-class index the prompt
-leads with (`MAX_PROPS` per class, relationships with their endpoints). Cache hit-rate is observable as the
-`cached_tokens / prompt_tokens` ratio in `NL2SparqlResult`.
+leads with (`MAX_PROPS` per class, relationships with their endpoints). The cache
+hit rate is `cached_tokens / prompt_tokens` on the `llm_call` log line.
 
 ### 7.3 Repair-loop algorithm
 
@@ -2018,9 +2043,7 @@ leads with (`MAX_PROPS` per class, relationships with their endpoints). Cache hi
 PipelineOutcome run(question):
     schema      = active conceptual schema (already cached in-process)
     prompt      = build_prompt(SYSTEM, SCHEMA(schema), EXAMPLES(schema), USER(question))
-    attempts    = []
     sparql      = llm.complete(prompt).strip_fences()
-    attempts.append(sparql)
 
     for i in range(max_repairs):
         try:
@@ -2030,7 +2053,6 @@ PipelineOutcome run(question):
                 aql=translate_result.aql,
                 bind_vars=translate_result.bind_vars,
                 warnings=translate_result.warnings,
-                attempts=attempts,
                 cost_usd=accumulated_cost(),
             )
         except (SparqlParseError, UnsupportedSparqlError, SchemaResolutionError) as e:
@@ -2039,10 +2061,8 @@ PipelineOutcome run(question):
                                          error_code=e.code,
                                          error_msg=sanitize(e.message))
             sparql = llm.complete(repair_prompt).strip_fences()
-            attempts.append(sparql)
 
     return PipelineOutcome.failed(
-        attempts=attempts,
         last_error=e,
         warning="W_NL_TRANSLATION_FAILED",
         cost_usd=accumulated_cost(),
@@ -2081,15 +2101,15 @@ Properties:
   (`NLQueryEngine.generate`). Unset (`None`, the default) keeps the one
   shared budget above. The service never sets it; the NL eval harness's
   feedback-retry arm does (`tests/nl2sparql/eval/feedback_retry.py`).
-* The repair prompt **never** includes the original schema in full
-  again (token-cost optimisation); only a delta if the schema has
-  drifted mid-turn.
+* Each repair sends the same system prompt again, so a provider's prefix
+  cache can serve it, and adds the previous query and the typed error to
+  the user turn.
 * The repair prompt **never** includes raw bodies of other tenants'
   data (per §17.3 and §17.4 — only the user's own SPARQL and the
   parser's typed error code/message).
-* On final failure, the response includes **all** `attempts` so the UI
-  can surface the iteration trace; per §17.3, attempts are not logged
-  on the server.
+* On final failure the 422 carries the error and its code, `llm_calls`,
+  `repaired`, cost and latency. It does not carry the attempts, and they
+  are not logged (§17.3).
 
 #### 7.3.1 Semantic postconditions (caller-supplied invariants)
 
@@ -2189,55 +2209,34 @@ storage metadata as data. It fails validation with `E_NL_MISPREFIXED_TERM`
 and a message explaining that `phys:` terms are not data, so the bounded
 repair loop corrects it (`nl2sparql/engine_adapter.py::SparqlAdapter.validate`).
 The system prompt states the same rule up front. Undeclared *plain* names
-(`:file_name`) still validate: analyzer ontologies declare no datatype
-properties, so NL relies on that fallback for every field. Observed on
+(`:file_name`) still validate: an ontology from an analyzer before 0.15.1, or a
+hand-written one, may not declare every field. Observed on
 prod.demo IAM, 2026-10-08 ("What are the different types of AWS security
 documents available?").
 
 ### 7.4 Evaluation methodology
 
 NL evaluation lives under `tests/nl2sparql/eval/` and is gated behind
-`RUN_EVAL=1` (so it does not incur per-PR LLM cost). The harness:
+`RUN_EVAL=1`. Its [README](../../tests/nl2sparql/eval/README.md) is the
+operating manual; this is the contract.
 
-1. **Fixtures.** Each `tests/nl2sparql/eval/cases/*.yml` case carries:
-   ```yaml
-   id: nl-eval-001
-   schema_fixture: tests/schema/fixtures/pg_companies.export.json
-   question: "List all people who work for Acme."
-   gold_sparql: |
-     SELECT ?p ?name WHERE {
-       ?p a :Person ; :name ?name ; :worksFor ?o .
-       ?o :name "Acme" .
-     }
-   gold_bindings: tests/nl2sparql/eval/expected/nl-eval-001.bindings.json
-   provider: openai          # may be overridden by EVAL_PROVIDER
-   model: gpt-4o-mini
-   ```
-2. **Equivalence.** Generated SPARQL is run through `pyoxigraph`
-   against a small in-memory dataset; the resulting bindings are
-   compared bag-equal to `gold_bindings`. **Bindings equivalence**
-   (not string equality with `gold_sparql`) is the metric — multiple
-   correct SPARQL forms exist for any question.
-3. **Metrics reported per run** (`tests/nl2sparql/eval/reports/<ts>.json`):
-   * `pass@1` — fraction passing on the first LLM call (no repair).
-   * `pass@k` — fraction passing within k attempts (for `k ≤
-     max_repairs + 1`).
-   * `cost_usd_per_pass` — total LLM USD divided by pass count.
-   * `tokens_per_pass` — same with tokens.
-   * `repair_rate` — fraction of passes that needed at least one
-     repair.
-4. **Regression gate.** A baseline (`tests/nl2sparql/eval/baseline.json`)
-   is committed; CI fails if `pass@1` regresses by > 5 % relative or
-   `cost_usd_per_pass` rises by > 25 % relative. The baseline is
-   refreshed manually after model upgrades, with the diff reviewed in
-   the same PR.
-5. **Evaluation set composition.** v1.0 ships ≥ 100 hand-curated cases
-   stratified across: (a) class types — `Person`, `Org`, `Document`,
-   `Event`; (b) clause complexity — single-triple BGP, OPTIONAL,
-   FILTER, aggregation; (c) physical model — PG, LPG, RPT, hybrid;
-   (d) length — 1-clause, 2-clause, 3+ clause questions.
-6. **Reports** are gitignored (cost-control); the baseline JSON is
-   versioned.
+1. **Cases.** `corpus.yml` (hand-written questions with gold SPARQL), plus
+   vendored CK25 and QALD-9-plus subsets. Models, providers and judges are
+   named configurations in `configs.yml`.
+2. **Equivalence.** Never string equality. The default judge compares the
+   canonical algebra of the generated and gold queries; the `execution` judge
+   runs both in `pyoxigraph` and compares the answers.
+3. **Per PR.** CI's `eval` job runs the scripted configuration, which replays
+   recorded answers and needs no key. It fails when the pass rate drops below
+   `baseline.json`, when a case that passed there fails, or when a new case
+   does not pass.
+4. **Live sweeps** against a real model are run by hand (they cost money). Their
+   reports are gitignored, apart from the two generation reports committed as
+   evidence.
+
+**Not built:** pass@1 and pass@k, cost and tokens per pass, the repair rate, and a
+set of at least 100 hand-curated cases stratified by class type, clause
+complexity, physical model and length.
 
 ### 7.5 Query suggestions (`/nl-samples`)
 
@@ -2247,21 +2246,20 @@ isn't faced with an empty prompt. `POST /nl-samples`
 generates these from the active schema, implemented in
 `arango_sparql/nl2sparql/samples.py::suggest_nl_queries`.
 
-- **Schema-derived by default (always available).** The rule-based path
-  walks the ontology via `owl_graph_view` (classes, object properties)
-  and instantiates natural-language templates ("list all people", "which
-  documents mention …"). It needs no LLM and no DB, so suggestions work
-  the moment an ontology is loaded.
-- **Optional LLM authoring.** When `use_llm=true` *and* a provider is
-  configured (§7.6), the schema is handed to the LLM with a
+- **LLM-written when a provider is configured** (`use_llm`, default true,
+  which the workbench sends). The schema is handed to the LLM with a
   suggestions-only system prompt; output is cleaned (`_parse_llm_lines`
   strips list markers/quotes, drops too-short or query-shaped lines) and
-  capped to `count`. Any LLM failure falls back to the rule-based path —
-  the endpoint never errors purely because the LLM is unavailable. The
-  model is shown class and relationship names only
+  capped to `count`. The model is shown class and relationship names only
   (`nl2sparql/samples.py::conceptual_brief`), never the ontology's `phys:`
   annotations or collection names — those are storage, and a prompt that
   contains them produces questions about the mapping rather than the data.
+- **Schema-derived otherwise (always available).** The rule-based path
+  walks the ontology via `owl_graph_view` (classes, object properties)
+  and fills in templates ("Show 10 {label}", "How many {label} are there?",
+  "For each {src}, show the {dst} they {verb}"). It needs no LLM and no DB, so
+  suggestions work the moment an ontology is loaded, and any LLM failure falls
+  back to it.
 - **Rate-limited** under the NL tier (§8.3) and **endpoint-timed**
   (§9.1). The UI refetches when the `(database, ontology)` pair changes
   and merges results with the user's recent NL history into the dropdown
@@ -2339,7 +2337,7 @@ NL → SPARQL examples (`arango_sparql/query_mining/`):
   sent.
   Builtins (the name ends with `(default)`) and editor placeholders
   (`Untitled…`) are skipped, a query that already has a verified example
-  is not repeated, and an ARN in the description is removed. The prompt
+  is not repeated, and an ARN in the name is removed. The prompt
   is those words only — the query text and its bind values are not
   returned. The workbench lists them after the verified examples and
   before the schema-derived samples (§10.12), and filters them by the
@@ -2377,8 +2375,8 @@ and Ontop checks stay in the fabric.
 ### 8.1 Sessions
 
 - In-memory dict keyed by an opaque token returned from `POST /connect`.
-- TTL: `SESSION_TTL_SECONDS` (default 3600 — Appendix A.3).
-- Capacity: `MAX_SESSIONS` (default 1024 — Appendix A.3), LRU-evicted.
+- TTL: `SESSION_TTL_SECONDS` (default 1800 — Appendix A.3).
+- Capacity: `MAX_SESSIONS` (default 100 — Appendix A.3), LRU-evicted.
 - Token transport: prefer `X-Arango-Session` (the ArangoDB platform proxy
   rewrites the standard `Authorization` header before forwarding to BYOC
   containers), fall back to `Authorization: Bearer …`.
@@ -2390,31 +2388,25 @@ local dev" to "untrusted internet exposure". When set:
 
 - Session auth is mandatory on every DB-bound endpoint (including the new
   Protocol `/sparql` endpoint).
-- CORS credentials are forced off if `CORS_ALLOWED_ORIGINS` is `*`.
 - The `/connect` SSRF guard additionally rejects RFC1918 / loopback /
   link-local / ULA literal IPs unless explicitly allowlisted via
   `ARANGO_SPARQL_CONNECT_ALLOWED_HOSTS`.
-- Pydantic 422 validation errors no longer log a body preview (defence in
-  depth against credential-shaped payloads ending up in logs).
+
+In every mode, CORS credentials are off when `CORS_ALLOWED_ORIGINS` is `*` (asking
+for both refuses to start), and a request-validation 422 logs no body preview.
 
 ### 8.3 Rate limits
 
-Two token-bucket *families* (compute and LLM), each with two *tiers* —
-the request is rate-limited at whichever tier matches first:
+**Design (not built; *As built* below is what runs).** Two token-bucket
+*families* (compute and LLM), each with two *tiers* — the request is
+rate-limited at whichever tier matches first:
 
 | Tier | Keyed by | Purpose | Default (compute / LLM) |
 | --- | --- | --- | --- |
 | **Pre-session** | `Authorization` header → source IP → literal `"anon"` | Protects the service when no session is bound yet (e.g. an unauthenticated `/sparql` smoke test, or a `/connect` storm). Lower default ceiling. | `COMPUTE_RATE_LIMIT_ANON_PER_MINUTE` (default `100`) / `NL_RATE_LIMIT_ANON_PER_MINUTE` (default `10`) |
-| **Per-session** | Session token (`X-Arango-Session` / `Authorization: Bearer`) | Once a `/connect` succeeds, the session bucket replaces the pre-session bucket for that client. Higher default ceiling. | `COMPUTE_RATE_LIMIT_PER_MINUTE` (default `300` — Appendix A.3) / `NL_RATE_LIMIT_PER_MINUTE` (default `30` — Appendix A.3) |
+| **Per-session** | Session token (`X-Arango-Session` / `Authorization: Bearer`) | Once a `/connect` succeeds, the session bucket replaces the pre-session bucket for that client. Higher default ceiling. | `COMPUTE_RATE_LIMIT_PER_MINUTE` (proposed `300`) / `NL_RATE_LIMIT_PER_MINUTE` (proposed `30`) |
 
-Endpoint coverage:
-
-| Family | Endpoints |
-| --- | --- |
-| Compute | `/translate`, `/validate`, `/execute*`, `/explain`, `/profile`, `/sparql` |
-| LLM | `/nl-translate`, `/nl-explain`, `/nl-execute` |
-
-A 429 response carries `Retry-After` (seconds) plus `X-RateLimit-Tier`
+In the design, a 429 response carries `Retry-After` (seconds) plus `X-RateLimit-Tier`
 (`anon` or `session`) so clients can distinguish "I should authenticate"
 from "I'm sending too much under my session". The pre-session ceilings
 are tuned conservatively so an unauthenticated browser cannot exhaust
@@ -2443,13 +2435,21 @@ A 429 carries no `Retry-After` or `X-RateLimit-Tier` header yet. Asserted by
 `tests/security/test_rate_limit_key.py` and
 `tests/security/test_forwarded_for.py`.
 
+Endpoint coverage, as built:
+
+| Family | Endpoints |
+| --- | --- |
+| Compute | `/translate`, `/validate`, `/execute*`, `/explain`, `/profile`, `/sparql`, `/mapping/*`, `/schema/*` except `/schema/status`, and `/nl-execute` |
+| LLM | `/nl-translate`, `/nl-explain`, `/nl-execute` (counted in both), `/nl-samples` |
+
 ### 8.4 SSRF guard on `/connect`
 
-- Always rejects literal cloud-metadata hosts/IPs (AWS, Azure, GCP,
-  Alibaba, OpenStack, DO).
+- Rejects literal cloud-metadata hosts/IPs (AWS, Azure, GCP,
+  Alibaba, OpenStack, DO) in every mode.
 - In public mode, additionally rejects literal private IPs.
-- Allowlisting via `ARANGO_SPARQL_CONNECT_ALLOWED_HOSTS` (comma-separated
-  host strings).
+- `ARANGO_SPARQL_CONNECT_ALLOWED_HOSTS` (comma-separated host strings) names
+  hosts that **skip** this guard, the metadata check included. It does not
+  restrict `/connect` to them.
 - Deliberately does **not** perform DNS resolution (DNS rebinding /
   blocking-IO probe risk).
 - Recognises every spelling of an address that reaches it without DNS: the
@@ -2463,7 +2463,7 @@ A 429 carries no `Retry-After` or `X-RateLimit-Tier` header yet. Asserted by
 ### 8.5 Error redaction
 
 All error messages reaching the client (and most reaching logs) pass through
-`_sanitize_error`, which redacts URLs, IPv4 host:port pairs, key-value
+`_sanitize_error`, which redacts URLs, IPv4 addresses with or without a port, key-value
 credential forms (`password=…`, `api_key=…`), and `Authorization: …`
 headers. Pydantic 422 validation responses use `_sanitize_pydantic_errors`
 to additionally redact the echoed `input` field.
@@ -2510,12 +2510,12 @@ deferred / accepted (with rationale).
 | T8 | BGP-DoS via cross-product blowup | **D** | 1 | Crafted SPARQL with unbound joins forces large AQL nested loops | Every query route (`/sparql`, `/execute`, `/execute-aql`, `/profile`, `/nl-execute`) runs its AQL through `arango_sparql/service/execution.py`: ArangoDB kills the query after `SPARQL_PROTOCOL_TIMEOUT_SECONDS` (default 30, sent as `max_runtime`; a killed query is a 504 `E_TIMEOUT`), and a response materialises at most `EXECUTE_RESULT_TRUNCATE_ROWS` rows (default 10,000, with `W_RESULT_TRUNCATED`; the rest of the cursor is closed). Neither cap can be switched off; rate limits per §8.3 | `tests/security/test_query_caps.py`, `tests/test_service_sparql_routes.py::test_query_routes_answer_504_when_arango_kills_the_query`, `tests/test_service_sparql_routes.py::test_query_routes_cap_the_rows_they_return`, `tests/test_service_nl_routes.py::test_nl_execute_answers_504_when_arango_kills_the_query`, `tests/sparql_protocol/test_errors.py::test_query_timeout_returns_504_e_timeout`, `tests/sparql_protocol/test_errors.py::test_truncated_result_emits_warning_header`, `tests/integration/test_execute_endpoint.py::test_execute_aql_answers_504_when_arango_kills_a_slow_query`, `tests/security/test_rate_limit_key.py`, `tests/security/test_forwarded_for.py` |
 | T9 | NL prompt-injection escalating to harmful AQL | **E** | 4 | User natural-language input contains "ignore previous… DROP …" steering the LLM | The NL pipeline asks for **SPARQL** (not AQL), and the answer is parsed and translated through the same algebra walker as user-typed SPARQL: there is no path from prompt to AQL around the parser. An answer that is a SPARQL Update, a `SERVICE` call or AQL fails translation (422) and never runs | `tests/security/test_nl_safety.py` |
 | T10 | NL repair-loop blowup | **D** | 4 | Adversarial input keeps failing repair, exhausting LLM budget | Per-request `max_repairs` (default 2, at most 5: no request makes more than 6 LLM calls, §7.3), lowered for every request by the operator's `NL2SPARQL_MAX_REPAIRS_CAP` (Appendix A.6); per-client NL rate limit (§8.3); alert `SparqlLLMCostBudget` when an hour's spend passes `LLM_HOURLY_BUDGET_USD` (§9.7; it reports, and refuses nothing) | `tests/security/test_alert_rules.py::test_the_cost_alert_compares_spend_with_the_configured_budget`, `tests/nl2sparql/test_pipeline.py::TestRepairCap`, `tests/nl2sparql/test_pipeline.py::TestRepairLoopBudget`, `tests/test_service_nl_routes.py::test_nl_translate_cap_is_reported_on_a_422`, `tests/security/test_rate_limit_key.py::test_made_up_headers_cannot_buy_llm_calls_on_nl_translate`, `tests/security/test_forwarded_for.py::test_a_made_up_forwarded_for_from_an_untrusted_peer_does_not_buy_a_new_budget` |
-| T11 | SSRF via `/connect` to cloud metadata | **E** | 1, 2 | Untrusted client `/connect`-s to `http://169.254.169.254/…` | §8.4 SSRF guard: literal cloud-metadata hosts always rejected, in any spelling the resolver reads without DNS; in `PUBLIC_MODE` private IPs also rejected; **no** DNS resolution is performed | `tests/security/test_ssrf_guard.py` |
+| T11 | SSRF via `/connect` to cloud metadata | **E** | 1, 2 | Untrusted client `/connect`-s to `http://169.254.169.254/…` | §8.4 SSRF guard: literal cloud-metadata hosts rejected in every mode (unless the operator allowlists that exact host), in any spelling the resolver reads without DNS; in `PUBLIC_MODE` private IPs also rejected; **no** DNS resolution is performed | `tests/security/test_ssrf_guard.py` |
 | T12 | Tenant-isolation bypass | **E** | 1, 2 | Client crafts SPARQL whose translated AQL reaches another tenant's collections | Tenant-scope filter (§6.5) is **emitted by the translator**, not by user input: there is no SPARQL path that suppresses it, and a tenant-scoped class with no tenant is refused (422). Under a control plane its value is the deployment's tenant, which the context is verified for, and a header naming another is refused (§8.7, #299); elsewhere it is the request's `X-Tenant-Id` (else `ARANGO_SPARQL_DEFAULT_TENANT`), narrowing what the caller's own database login can read (§6.5.1) | `tests/test_control_plane_tenant.py::test_a_header_naming_another_tenant_is_refused`, `tests/translate/test_tenant_commitment.py`, `tests/sparql_protocol/test_tenant.py::test_sparql_cross_tenant_join_returns_422`, `tests/sparql_protocol/test_tenant.py::test_sparql_without_tenant_for_scoped_class_returns_422`, `tests/integration/test_tenant_commitment_live.py::test_every_nested_read_is_held_to_the_callers_tenant` |
 | T13 | SQL/AQL injection via parameter binding | **E** | 1, 2 | User supplies a value that escapes the `@bind` and lands as raw AQL | All values flow through `AqlQueryBuilder.bind(...)`, executed as python-arango bind variables; collection names are bound (`@@c…`); a mapped field name is written bare only when it is an identifier, else bound or backtick-quoted, and refused if it holds a backtick or backslash | `tests/security/test_no_aql_injection.py` |
 | T14 | Metrics exposure leaking PII | **I** | 5 | Tenant labels in Prometheus reveal tenant existence to anyone scraping | Metrics are served on their own port (`METRICS_PORT`, default 9090), never the API port, for in-cluster scrape only. The `tenant` label is off unless `METRICS_LABEL_TENANT=true`, and then holds at most 100 client-supplied values (the rest are `other`); no metric carries a session; `route` is the route template, never a raw path that could name a tenant (§9.5 as built) | `tests/security/test_metrics.py` |
 | T15 | Log exfiltration via `/explain` / `/profile` echoing query text | **I** | 1 | User triggers `/explain` then reads logs | Query bodies are NOT logged; only sizes (`sparql_len`, `aql_len`) and timing (§9.1) | `tests/security/test_no_body_in_logs.py` |
-| T16 | Supply-chain compromise of LLM provider | **I**, **T** | 4 | Adversarial provider returns SPARQL that maliciously selects extra columns | Generated SPARQL is parsed and re-translated through the resolver, so every name it uses reaches AQL bound or quoted (T13), never as raw text. The projection is not capped (accepted below); `ForbidUnboundProjection` checks that projected variables are bound | `tests/security/test_nl_safety.py::test_nl_translate_answers_with_aql_only_from_the_translator`, `tests/security/test_no_aql_injection.py` |
+| T16 | Supply-chain compromise of LLM provider | **I**, **T** | 4 | Adversarial provider returns SPARQL that maliciously selects extra columns | Generated SPARQL is parsed and re-translated through the resolver, so every name it uses reaches AQL bound or quoted (T13), never as raw text. The projection is not capped (accepted below); a library caller can add `ForbidUnboundProjection` (§7.3.1); the service's routes do not | `tests/security/test_nl_safety.py::test_nl_translate_answers_with_aql_only_from_the_translator`, `tests/security/test_no_aql_injection.py` |
 | T17 | Dependency CVE in `rdflib` / `pyoxigraph` / `python-arango` | **I**, **D** | n/a | Known vuln in transitive | `scripts/audit_dependencies.sh` runs `pip-audit` over the Python packages the Docker image installs (pip's resolution of `.[service,nl,cli]`, which is not the lock) and over `uv.lock`, and `npm audit --omit=dev` over the workbench; `.github/workflows/dependency-audit.yml` runs it on every pull request, on `main` and weekly. A finding fails the job; it is fixed by raising the dependency (`uv lock --upgrade-package`), or ignored only with a reviewed `--ignore-vuln` and its removal condition. **Not built:** Dependabot (the repository has Dependabot alerts and security updates off), so fixes are raised by hand | `tests/security/test_dependency_audit.py`; **Process:** the weekly audit run |
 | T18 | Context-token theft or replay under a control plane | **S** | 1 | A context token copied from an address, a log or another tab | §8.7: the token travels only as `Authorization: Bearer` (never the query string or the session header); its arrival address is redacted in the access log; the UI keeps it per tab in `sessionStorage`, removes it from the address bar on arrival, and renews it before its short expiry; verified offline on every request against the control plane's keys (by the control plane's SDK) | `tests/test_control_plane_mode.py::test_the_context_travels_only_as_a_bearer_token`, `tests/test_control_plane_mode.py::test_a_context_in_the_query_string_is_not_accepted`, `tests/test_control_plane_mode.py::test_credentials_in_an_address_never_reach_the_access_log`, `tests/test_control_plane_mode.py::test_an_invalid_context_is_refused`, `ui/src/api/controlPlane.test.ts` |
 | T19 | A context reaching another tenant's or project's data | **E** | 1, 2 | A valid token for another tenant, or a project binding a database on another deployment | §8.7: the deployment pins one tenant and one source and refuses the rest; a session is keyed by tenant, project, user and database, never by the token. The row-level tenant filter takes the pinned tenant's value (T12) | `tests/test_control_plane_tenant.py::test_the_filter_takes_the_deployments_tenant`, `tests/test_control_plane_mode.py::test_a_context_for_another_tenant_is_refused`, `tests/test_control_plane_mode.py::test_a_binding_on_another_source_is_never_served_from_this_one`, `tests/test_control_plane_mode.py::test_users_and_projects_get_their_own_sessions` |
@@ -2541,9 +2541,8 @@ deferred / accepted (with rationale).
   what to fix.
 * **NL projection width (T16)** — not capped. A question names no
   variables, so there is nothing to cap against; every variable an answer
-  projects is translated through the resolver (T13) and must be bound
-  (`ForbidUnboundProjection`), and the caller's own database user bounds
-  what it can read.
+  projects is translated through the resolver (T13), and the caller's own
+  database user bounds what it can read.
 * **Authentication of `/health/*` probes** — accepted: probes are
   unauthenticated to keep K8s manifests simple, and they are not
   rate-limited. The body shape (§9.6) deliberately exposes only version
@@ -2557,7 +2556,7 @@ deferred / accepted (with rationale).
 
 **Process commitment.** This matrix is reviewed (and updated) once per
 MINOR release. Any new RPC route added in §5.1 MUST be evaluated against
-each STRIDE category in the same PR — enforced by the PR template.
+each STRIDE category in the same PR — checked in review.
 
 ### 8.7 Under a governance control plane
 
@@ -2596,7 +2595,7 @@ applies and the service is unchanged.
   `control_plane.py`), a test pins the classification against the app's own routes, and a
   route left unclassified is refused. `/execute-aql` is refused: caller-written AQL can change
   the data. SPARQL Update is 405 as everywhere (§5.2). The schema cache stays in memory: its
-  persistent copy (§6.4) is neither created, written nor deleted in a project's database.
+  persistent copy (§6.3.3) is neither created, written nor deleted in a project's database.
 - **The property catalog shows no stored values** (#299). `/schema/properties` reads the first
   documents of any collection it is given, with no tenant filter (§6.5.1), so in this mode it
   leaves out `sample`, the stored value it otherwise returns for each property. Property names,
@@ -2629,7 +2628,8 @@ applies and the service is unchanged.
   relationships with domain and range) is derived from the OWL, for the NL prompt and the
   editor; a class inherits the data properties of the classes above it. A request that brings
   no ontology of its own (the plain-English routes included) is resolved, and prompted, in it.
-  "Refresh schema" (`/schema/invalidate-cache`) reads it again; `/schema/status` reports
+  `POST /schema/invalidate-cache` makes the next request read it again (the UI's Refresh
+  schema button does not call it, so there it is at most that old); `/schema/status` reports
   nothing to rebuild; a forced re-analysis keeps it. A project with no such mapping, or one
   that maps no class, is introspected as without a control plane. If the mapping cannot be read, a
   session that has one keeps it, and one that has none answers 503.
@@ -2665,39 +2665,40 @@ applies and the service is unchanged.
 
 ### 9.1 Endpoint timing logs
 
-Every route logs a single structured line at completion via
-`log_endpoint_timing(path, elapsed_ms, **kvs)`. Required keys: `path`,
-`elapsed_ms`. Recommended keys per route family:
+Every route except the health probes logs a single structured line at completion
+via `log_endpoint_timing(endpoint, elapsed_ms, *, status="ok", **extras)`. Every
+line has `endpoint`, `elapsed_ms` and `status`. Extra keys per route family:
 
 | Family | Extra keys |
 | --- | --- |
 | `/translate` | `sparql_len`, `aql_len`, `warnings` |
-| `/execute*`, `/profile` | `translate_ms`, `exec_ms`, `rows`, `truncated` |
+| `/execute*`, `/profile` | `translate_ms` (not `/execute-aql`), `exec_ms`, `rows`, `truncated` |
 | `/explain` | `translate_ms`, `explain_ms` |
-| `/nl-*` | `llm_calls`, `cost_usd`, `repaired`, `provider`, `model` |
-| Any error path | `status="error"`, `code=<E_*>` |
+| `/nl-*` | `nl_len`, `sparql_len`, `aql_len`, `warnings`, `llm_calls`, `cost_usd`, `repaired` (`provider` and `model` are on the `llm_call` lines, §9.2) |
+| Error paths | `status="error"`, `code=<E_*>` (`/connect` logs `error_type` instead; a failed `/nl-*` generation has no `status="error"`) |
 
 ### 9.2 LLM call logging
 
 Every NL pipeline LLM call emits a structured log via `log_llm_call(...)`
 carrying `provider`, `model`, `prompt_tokens`, `completion_tokens`,
-`cost_usd`, `latency_ms`. A future cost-aggregator can derive per-tenant
+`cached_tokens`, `cost_usd`, `latency_ms`. The call `/nl-samples` makes is not
+logged this way or counted in the metrics. A future cost-aggregator can derive per-tenant
 spend without code changes.
 
 ### 9.3 Schema warnings
 
-Translation responses carry a separate `schema_warnings` projection so the
-UI's schema-mapping advisory panel can render `W_SCHEMA_*` codes
-distinctly from the general `warnings` array (which carries operational
-advisories like `W_RESULT_TRUNCATED`).
+Translation responses carry a separate `schema_warnings` projection so a
+client can tell `W_SCHEMA_*` codes from operational advisories like
+`W_RESULT_TRUNCATED`. The general `warnings` array holds both, and is what the
+workbench shows.
 
 ### 9.4 Performance budgets (v1.0 SLOs)
 
 The following budgets define v1.0 SLOs, but enforcement is **tiered**
 per ADR-driven decisions D-08/D-09 (04-CONTEXT.md): only the fast,
 deterministic, in-process rows are CI-blocking; the Docker/LLM/noisy
-rows are report-only. CI **fails** on a CI-blocking row if it regresses
-by more than 25% on the standard hardware profile (GitHub Actions
+rows are report-only. CI **fails** on a CI-blocking row if its p95, the best
+of three rounds, is more than 25% over the target below on the standard hardware profile (GitHub Actions
 `ubuntu-latest`, 2 vCPU / 7 GiB RAM, ArangoDB 3.12 single-server in
 Docker, default config). Report-only rows produce a checked-in
 `LATENCY_REPORT.md` from a local/on-demand run, reviewed by humans — the
@@ -2707,8 +2708,8 @@ v1.0).
 
 | Budget | Target (p50) | Target (p95) | SLO (p99) | How measured | Tier |
 | --- | --- | --- | --- | --- | --- |
-| **`/translate` cold** (warm process, cold mapping) | ≤ 25 ms | ≤ 60 ms | ≤ 120 ms | `tests/perf/test_translate_latency.py`, 100-query workload covering all §6.6 shapes | **CI-blocking** |
-| **`/translate` warm** (mapping cached, AST cache hit) | ≤ 5 ms | ≤ 12 ms | ≤ 25 ms | Same workload, second iteration | **CI-blocking** |
+| **`/translate` cold** (warm process, cold mapping) | ≤ 25 ms | ≤ 60 ms | ≤ 120 ms | `tests/perf/test_translate_latency.py`: one simple `SELECT`, 3 rounds of 120 iterations. **Not built:** a workload covering all §6.6 shapes | **CI-blocking** |
+| **`/translate` warm** (the same query and ontology again; there is no AST cache) | ≤ 5 ms | ≤ 12 ms | ≤ 25 ms | Same workload, second iteration | **CI-blocking** |
 | **`/execute` overhead** (translate + dispatch, excluding AQL exec) | ≤ 35 ms | ≤ 80 ms | ≤ 150 ms | `tests/perf/test_execute_overhead.py`, AQL pinned to `RETURN 1` | **CI-blocking** |
 | **`/sparql` GET** (W3C protocol, JSON results, 1k-row payload) | ≤ 60 ms | ≤ 150 ms | ≤ 300 ms | `tests/perf/test_sparql_protocol_latency.py` | Report-only |
 | **`/nl-translate` (single LLM round-trip, no repair)** | n/a | ≤ 3.5 s | ≤ 8 s | `tests/perf/test_nl_latency.py` against `gpt-4o-mini` | Report-only |
@@ -2778,8 +2779,8 @@ its JSON body (`detail.code`, or `code` in the SPARQL Protocol's flat body):
 count a run's calls as soon as it returns, so `/nl-execute` counts them even
 when its AQL then fails. `llm_cost_usd_total` adds the estimate of
 `nl2sparql/cost.py`, 0 for an unpriced model; `provider` and `model` come from
-server configuration, never a request. LLM calls the schema analyzer makes are
-not counted.
+server configuration, never a request. LLM calls the schema analyzer makes, and
+the one `/nl-samples` makes, are not counted.
 `translate_aql_size_bytes` observes, in UTF-8 bytes (buckets 256 bytes to
 256 KiB), each translation a route answers with; a repair attempt the NL
 pipeline discarded is not one. `feature_set` follows the algebra
@@ -2804,12 +2805,10 @@ request middleware is the outermost one, so refusals are counted. With
 `X-Tenant-Id`, so at most 100 distinct values are kept (`MAX_TENANT_LABEL_VALUES`)
 and the rest count as `other`; a request with no tenant has `tenant=""`.
 
-**OpenTelemetry tracing** is opt-in via `OTEL_EXPORTER_OTLP_ENDPOINT`. When
-set, the service emits spans for every route plus child spans for
-`translate`, `aql_exec`, `schema_acquire`, `llm_call`, `repair_loop`. Span
-names use the convention `arango_sparql.<phase>` (e.g.,
-`arango_sparql.translate`). W3C `traceparent` headers are honoured on
-inbound requests.
+**Not built:** OpenTelemetry tracing. The design is opt-in via
+`OTEL_EXPORTER_OTLP_ENDPOINT`: a span for every route plus child spans for
+`translate`, `aql_exec`, `schema_acquire`, `llm_call`, `repair_loop`, named
+`arango_sparql.<phase>`, honouring inbound W3C `traceparent` headers.
 
 **Structured logs** go to stdout, one event per line. By default each line
 is plain `key=value` pairs; `ARANGO_SPARQL_LOG_JSON=1` switches to one JSON
@@ -2854,31 +2853,20 @@ set `ARANGO_SPARQL_LOG_JSON=1` (every BYOC bundle bakes it).
 
 ### 9.6 Health probes
 
-Three orthogonal endpoints support Kubernetes-style probes. None require
-authentication; all are rate-limited to 10 req/sec per source IP.
+Two endpoints support Kubernetes-style probes. Neither requires authentication
+or is rate-limited.
 
 | Endpoint | Probe type | Returns 200 when… | Returns 503 when… |
 | --- | --- | --- | --- |
-| `GET /health/live` | **Liveness** | Process is responsive (event loop running, no deadlock) | Internal supervisor reports stuck event loop > 30 s |
-| `GET /health/ready` | **Readiness** | All required dependencies reachable: ArangoDB ping OK *and* analyzer ping OK *and* (if NL enabled) LLM provider ping OK | Any required dependency is unreachable |
-| `GET /health/startup` | **Startup** | First `schema/introspect` for the bootstrap tenant has completed, OR `BOOTSTRAP_SCHEMA=false` is set | Bootstrap not yet complete |
+| `GET /health` | **Liveness** | The process answers | Never |
+| `GET /health/ready` | **Readiness** | The default ArangoDB (`ARANGO_URL`) answers `/_api/version` within 2 s, or none is configured (`arango: "unconfigured"`) | It does not (`arango: "unreachable"`) |
 
-Body shape (all three) — used for human debugging and surfaced verbatim
-in the UI's connection-status footer:
+`/health` returns `{status, service, version, analyzer_version}` and
+`/health/ready` returns `{status, version, arango}`. The workbench reads
+`/health` for its bug report (§10.19).
 
-```json
-{
-  "status": "ok",
-  "version": "1.0.0",
-  "git_sha": "<short>",
-  "uptime_seconds": 12345,
-  "checks": {
-    "arangodb": {"status": "ok", "latency_ms": 4.1},
-    "analyzer": {"status": "ok", "latency_ms": 12.3, "version": "0.14.0"},
-    "llm_provider": {"status": "skipped", "reason": "NL_DISABLED"}
-  }
-}
-```
+**Not built:** a startup probe that waits for the first schema analysis, and
+readiness checks of the analyzer or the LLM provider.
 
 ### 9.7 Dashboards & alerts
 
@@ -2894,7 +2882,7 @@ free to substitute their own. The reference rules, each evaluated per scrape
 | `SparqlSlowTranslate` | ticket | `histogram_quantile(0.95, sum by (le)(rate(arango_sparql_request_duration_seconds_bucket{route="/translate"}[5m]))) > 0.06` for 15 min | Mapping cache miss storm? Check `arango_sparql_schema_acquisitions_total{outcome="miss"}` |
 | `SparqlSlowExecute` | ticket | Same shape, route=`/execute`, p95 > 0.5s for 15 min | AQL plan regression; profile via `/profile` |
 | `SparqlSchemaAcquisitionFailures` | page | `rate(arango_sparql_schema_acquisitions_total{outcome="fail"}[5m]) > 0.1` for 5 min | Analyzer down or contract drift; see §12.1 lockstep policy |
-| `SparqlLLMCostBudget` | ticket | `sum(increase(arango_sparql_llm_cost_usd_total[1h])) > arango_sparql_llm_hourly_budget_usd`, the gauge that exports `LLM_HOURLY_BUDGET_USD` (a rule cannot read a variable) | Either prompt regression or NL abuse; check per-tenant spend |
+| `SparqlLLMCostBudget` | ticket | `sum(increase(arango_sparql_llm_cost_usd_total[1h])) > arango_sparql_llm_hourly_budget_usd`, the gauge that exports `LLM_HOURLY_BUDGET_USD` (a rule cannot read a variable) | Either prompt regression or NL abuse; check spend by provider and model, and the `llm_call` log lines |
 | `SparqlNoSessions` | info | `arango_sparql_active_sessions == 0` for 24 h on a non-staging deploy | Possible deploy / DNS / auth misconfig |
 | `SparqlReadinessFailing` | page | `probe_success{job="arango-sparql-py-ready"} == 0` for 2 min, from a blackbox_exporter probe of `/health/ready` (its JSON is not a scrape target, so `up` would always be 0) | See §15.6 runbook |
 
@@ -2924,9 +2912,8 @@ The canonical layout target is the **chat-first workbench shell** (§10.0),
 adopted from the sister project's `query_workbench_shell_spec.md`. The
 component contracts in §10.2–§10.7 remain in force but are *surfaced
 through* the shell's disclosure levels rather than all being visible at
-once. The phased migration from the legacy split-pane layout to the shell
-is tracked in [`implementation_plan.md`](implementation_plan.md)
-(work-package **WP-UI-SHELL**).
+once. The migration from the legacy split-pane layout is done
+([`implementation_plan.md`](implementation_plan.md), **WP-UI-SHELL**).
 
 ### 10.0 Workbench shell model (chat-first, progressive disclosure)
 
@@ -2939,13 +2926,14 @@ panels and buttons.
 | Level | Surface | Components | Default |
 | --- | --- | --- | --- |
 | **L0 — Conversation** | NL "Ask" composer + results | `ChatComposer` (§10.14) + `ResultsPanel` (§10.5) | **Always visible** |
-| **L1 — Query Inspector** | SPARQL (source) + AQL (target) editors and power actions (Translate / Run / Explain / Profile) | `QueryInspector` (§10.15) wrapping `SparqlEditor` (§10.2) + `AqlEditor` (§10.3) | **Closed** (bottom drawer) |
+| **L1 — Query Inspector** | SPARQL (source) + AQL (target) editors and power actions (Translate / Run / Explain / Profile) | `QueryInspector` (§10.15) wrapping `SparqlEditor` (§10.2) + `AqlEditor` (§10.3) | **Closed** (drawer between the composer and the results) |
 | **L2 — Workspace panels** | Ontology/mapping, clause outline, samples, history, preferences | `MappingPanel` (§10.4), `ClauseOutline`, `SampleQueries`, `QueryHistory`, `SettingsMenu` (§10.16) | **Closed** (gear popover + modals) |
 
-**Header** shrinks to **title + `ConnectionDialog` + `GraphSelector` /
-`TenantSelector` (connection context) + gear**. Everything else
-(samples, history, outline, ontology toggle, auto-translate/run toggles,
-NL mode) moves into the `SettingsMenu` gear (§10.16).
+**Header** shrinks to **title + `ConnectionDialog` + `GraphSelector`
+(connection context) + `ThemeToggle` + gear**. Everything else
+(samples, history, outline, ontology toggle) moves into the `SettingsMenu`
+gear (§10.16). **Not built:** a `TenantSelector` in the header (the component
+exists but is not mounted).
 
 **The Send pipeline.** Submitting the composer (Enter) runs one
 orchestrated pipeline; Shift+Enter inserts a newline. A pure helper
@@ -2953,15 +2941,16 @@ orchestrated pipeline; Shift+Enter inserts a newline. A pure helper
 `{ translate: true, run: connected }`: the NL question is always
 translated (NL → SPARQL → AQL), and executed only when a session is
 connected. A status strip reports staged progress
-("Generating SPARQL…" → "Transpiling to AQL…" → "Running…") and offers
-cancel while in flight. When disconnected, Send still produces SPARQL +
-AQL and shows an inline "Connect to run" affordance — it never dead-ends.
+("Generating SPARQL…" → "Transpiling to AQL…" → "Running…"). When
+disconnected, Send still produces SPARQL + AQL, and the strip says it
+generates and transpiles only — it never dead-ends. **Not built:** cancelling
+a pipeline in flight.
 
 **Disclosure defaults are session-only.** The inspector and ontology
 panel open from the shell (or auto-open on the relevant error — §10.9)
-and a hard refresh returns to the clean L0 default. Editor pane sizes and
-open/closed state persist within a session (`qi_*` keys) but reset on
-reload.
+and a hard refresh returns to the clean L0 default. The editor panes' sizes
+and which of them is open are remembered across reloads (`qi_*` keys in
+`localStorage`).
 
 **Deliberate exception to `ui-architecture.mdc`.** The object-centric
 workspace rule "persistent zones — resizable, never collapsed" does
@@ -2984,12 +2973,14 @@ toolchain):
 | `@codemirror/autocomplete` | `^6.20.1` | Schema-aware completion |
 | `@codemirror/search`, `@codemirror/lint` | latest 6.x | Find-replace, future linting hook |
 | `@lezer/common`, `@lezer/highlight`, `@lezer/lr` | latest 1.x | Stream parsers + highlight tags |
+| `@codemirror/legacy-modes` | latest 6.x | The SPARQL stream mode |
+| `n3` | see `ui/package.json` | Turtle parsing in the browser |
 | `cytoscape` | `^3.33.2` | Default graph rendering in `CytoscapeGraph`, and the schema graph |
 | `@cgv/core`, `@cgv/react` | vendored `ui/vendor/*.tgz` | Conceptual result canvas. Packed from [conceptual-graph-visualizer](https://github.com/arango-solutions-org/conceptual-graph-visualizer); not published to a registry |
 
-A custom `StreamLanguage` is used per language (no `@codemirror/lang-sql`
-generic mode) because both Cypher and SPARQL deviate substantially from
-SQL tokenisation.
+AQL has a custom `StreamLanguage` (`ui/src/lang/aql.ts`), because it deviates
+substantially from SQL tokenisation. SPARQL uses CodeMirror's own
+`@codemirror/legacy-modes/mode/sparql`.
 
 ### 10.2 SPARQL editor (`ui/src/components/SparqlEditor.tsx`)
 
@@ -2998,7 +2989,7 @@ adds the three SPARQL-specific affordances.
 
 | Capability | Source |
 | --- | --- |
-| Custom `StreamLanguage` for SPARQL 1.1 (keywords, IRIs, prefixed names, `?var` and `$var` variables, blank-node labels `_:`, language tags `@en`, datatype suffixes `^^xsd:int`, `<...>` IRI literals, comments) | `ui/src/lang/sparql.ts` (custom; mirrors `lang/cypher.ts`'s structure) |
+| `StreamLanguage` for SPARQL 1.1 (keywords, IRIs, prefixed names, `?var` and `$var` variables, blank-node labels `_:`, language tags `@en`, datatype suffixes `^^xsd:int`, `<...>` IRI literals, comments) | `ui/src/lang/sparql.ts` (wraps `@codemirror/legacy-modes/mode/sparql`) |
 | Syntax highlighting via the theme-aware `editorTheme` (`HighlightStyle` mapping `keyword`, `string`, `number`, `function`, `variableName`, `special(variableName)`, `typeName`, `lineComment`, `blockComment`, `operator`, `bracket`, `punctuation`) | `ui/src/components/theme.ts` (shared with AQL editor) |
 | **Schema-aware completion** (the central differentiator vs hand-typing), driven by the editor vocabulary `/schema/introspect` serves (§6.4) — the same per-class list the NL prompt is grounded on (§7.2), so completion never offers a property on a class the model is not told owns it. The rules are the shared editor core's (§10.2.1); CodeMirror shows the core's ranked items as given (`filter: false`): | `ui/src/lang/sparqlComplete.ts` over `arango_sparql/editor/sparql_editor_core.js` |
 | — after `?` / `$` → variable names already in the query | |
@@ -3009,12 +3000,12 @@ adds the three SPARQL-specific affordances.
 | — a prefix bound to another namespace (e.g. `xsd:`) → nothing | |
 | **Hover** — the CURIE under the cursor expands to its full IRI (document prefixes override well-known ones) | `ui/src/lang/sparqlComplete.ts` (`sparqlHoverInfo`) |
 | **Format** — header button and `Shift-Alt-F`: the shared formatter (§10.2.1) pretty-prints the query, moving only whitespace; disabled when nothing would change, including any query with a `#` comment | `App.tsx`, `SparqlEditor.tsx` |
-| Bracket matching, close brackets, fold gutter, indent on input, draw selection, drop cursor, highlight special chars, `indentWithTab`, search | Standard CodeMirror extensions |
-| **PREFIX manager** — pure-SPARQL affordance not present in Cypher editor: panel that lists all `PREFIX` declarations parsed from the editor body, lets the user add/remove a prefix, and (via the connection mapping) suggests the analyzer's discovered namespace prefixes | `ui/src/components/PrefixManager.tsx` (new) |
-| **`?var` parameter panel** — same role as `arango-cypher-py`'s `ParameterPanel` for `$param` substitutions; adapted to populate SPARQL `VALUES` clauses or pre-bind selected variables | `ui/src/components/ParameterPanel.tsx` |
+| Bracket matching, close brackets, fold gutter, search | Standard CodeMirror extensions |
+| **PREFIX manager** — pure-SPARQL affordance not present in Cypher editor: adds prefixes the query uses but does not declare, and well-known ones. **Not built:** listing and removing declared prefixes, and suggesting the analyzer's namespaces | `ui/src/components/PrefixManager.tsx` |
+| **Parameter panel** — same role as `arango-cypher-py`'s `ParameterPanel`: a JSON object sent as `params`, which become AQL bind variables. It does not fill `VALUES` or bind SPARQL variables | `ui/src/components/ParameterPanel.tsx` |
 | **Clause outline** — regex-based outline of `SELECT` / `WHERE` / `OPTIONAL` / `FILTER` / `BIND` / `ORDER BY` / `LIMIT` etc.; click-to-jump | `ui/src/components/ClauseOutline.tsx` (already present, adapted to SPARQL clauses) |
-| Workbench keymap — `Mod-Enter` translate, `Shift-Enter` run, `Mod-Shift-E` explain, `Mod-Shift-P` profile, `Mod-K` command palette | `SparqlEditor.tsx` |
-| **Cross-pane line correspondence** — hovering a line in the SPARQL editor highlights the corresponding line(s) in the AQL editor (and vice versa); reuses the `arango-cypher-py` correspondence-map machinery, fed by translator-emitted source-map metadata in `TranslateResponse` | `App.tsx` |
+| Workbench keymap — `Mod-Enter` translate, `Shift-Enter` run, `Mod-Shift-E` explain, `Mod-Shift-P` profile, `Mod-K` command palette | `SparqlEditor.tsx`; `Mod-K` in `App.tsx` |
+| **Not built:** cross-pane line correspondence — hovering a line in the SPARQL editor would highlight the corresponding AQL line(s), and vice versa. The map's code is here, unused; it needs a source map in `TranslateResponse`, which the translator does not emit (WP-UI-CORR) | `ui/src/utils/correspondenceMap.ts` |
 
 ### 10.2.1 Shared editor core and editor vocabulary v1
 
@@ -3078,19 +3069,18 @@ port is a checklist, not a rewrite.
 
 ### 10.4 Mapping panel (`ui/src/components/MappingPanel.tsx`)
 
-Carries over the dual JSON-edit + graph-view component:
+A Turtle editor and a graph view of the same ontology:
 
-- JSON view backed by `@codemirror/lang-json` with live `JSON.parse`
-  → `onChange(mapping)` and parse-error display.
-- Graph view via `SchemaGraph` showing conceptual entities and
-  relationships; for SPARQL the node tooltip additionally shows the
-  IRI of each class / property (Cypher version shows labels only).
-- "Shard families" summary block when
-  `physical_mapping.shardFamilies` is present.
-- **OWL roundtrip**: "Import OWL" → `POST /mapping/import-owl`,
-  "Export OWL" → `POST /mapping/export-owl`. This is the integration
-  point for Microsoft Ontology Playground (§11) — the user clicks
-  "Export OWL → Save as RDF/XML" and drops the file into Playground.
+- **Turtle view**: the ontology in force, editable; it is what translation
+  and NL requests send.
+- **Graph view** via `SchemaGraph`, showing conceptual entities and
+  relationships (§10.18).
+- **OWL roundtrip**: **Import** → `POST /mapping/import-owl` (reads `.ttl`,
+  `.owl` and `.turtle` files), **Export** → `POST /mapping/export-owl`, saved
+  as Turtle. For the RDF/XML that Microsoft Ontology Playground reads, call
+  the route directly (§11.3).
+- **Not built:** a "shard families" summary, class and property IRIs in the
+  graph's tooltips, and RDF/XML export from the button.
 
 ### 10.5 Results panel (`ui/src/components/ResultsPanel.tsx`)
 
@@ -3102,7 +3092,7 @@ conditional tabs (**Explain** when `explainPlan` is present,
 - **Table view**: dynamic columns, row index, sticky header,
   sentinel-string rendering (`NULL`, `N/A`, etc.) with hover
   explanation, CSV / JSON export.
-- **JSON view**: pretty-printed `JSON.stringify` with copy button.
+- **JSON view**: pretty-printed `JSON.stringify` (the tab bar downloads CSV or JSON).
 - **Graph view**: drawn from the query's own patterns. The view runs
   the last query again with `graph: true` (`/execute`), once per run: a
   plain SELECT is widened to `SELECT DISTINCT *` without `ORDER BY`,
@@ -3144,48 +3134,45 @@ conditional tabs (**Explain** when `explainPlan` is present,
   disabled until the graph run has the entities behind the rows. Node
   ids are the store's document ids (or `_uri`, when the document has
   one). The packages are the vendored tarballs in `ui/vendor`.
-- **Explain view**: recursive `PlanNode` tree (type, cost, rows,
-  indexes, filters); fallback to raw JSON; optimizer-rules and
-  collections sections when present.
-- **Profile view**: execution-statistics grid, profile JSON, heuristic
-  warnings (full scans, low selectivity, high cost) via `analyzeProfile`.
-- **WarningsBanner** at top, fed from `TranslateResponse.warnings`
-  and `TranslateResponse.schema_warnings` (the schema-warnings
-  projection — §6.7 — is rendered with a distinct icon so the user
-  can tell a schema-mapping advisory from an operational one).
+- **Explain view**: a table of plan nodes (type, estimated rows and cost);
+  fallback to raw JSON.
+- **Profile view**: execution statistics and per-stage timing bars.
+  **Not built:** heuristic warnings (full scans, low selectivity).
+- **WarningsBanner** at top, fed from `TranslateResponse.warnings`, which
+  includes the schema advisories of §6.7. **Not built:** a distinct icon for
+  them, from `TranslateResponse.schema_warnings`.
 
 ### 10.6 Connection dialog (`ui/src/components/ConnectionDialog.tsx`)
 
-- Auto-seeds URL / database / username / password from
-  `getConnectDefaults()` on mount; if password is present and the user
-  is still disconnected, runs `doConnect` once.
+- On mount, tries the platform login (`/connect/platform`, §15.8); only where
+  that is unavailable does it seed URL / database / username / password from
+  `getConnectDefaults()`, and connect once if a password is present.
 - After connect: lists databases, then runs schema introspection
-  (`POST /schema/introspect`) and surfaces `schema_warnings` (e.g.
-  `W_SCHEMA_HEURISTIC_FALLBACK`) in the dialog before letting the user
-  proceed.
-- "Refresh schema" button bypasses cache (`POST /schema/force-reacquire`).
-- **Tenant selector** appears in the header when
-  `metadata.multitenancy` indicates a tenant root entity. Tenant
-  context is persisted to `localStorage` keyed by `(url, database)`,
-  matching the sister project's behaviour.
+  (`GET /schema/introspect`). Its warnings (e.g. `W_SCHEMA_HEURISTIC_FALLBACK`)
+  show in a dismissible page banner and block nothing.
+- "Refresh schema" bypasses the cache
+  (`GET /schema/introspect?force=true`).
+- **Not built:** a tenant selector in the header, shown when
+  `metadata.multitenancy` indicates a tenant root entity and remembered in
+  `localStorage` keyed by `(url, database)`, as the sister project does.
 
 ### 10.7 Sample queries, history, command palette
 
-- **Sample queries**: static SPARQL list (`SAMPLE_SPARQL` in
-  `SampleQueries.tsx`) plus API-loaded corpus via `GET /sample-queries`
-  (route mirrored from `cypher-py`). Selecting a sample loads it into
-  the SPARQL editor and (when auto-translate is on) runs the translation.
+- **Sample queries**: static SPARQL list (`STATIC_SAMPLES` in
+  `SampleQueries.tsx`) plus the database's mined examples from
+  `GET /examples` (§7.7). The client also asks for `GET /sample-queries`,
+  which this service does not have, and ignores the 404. Selecting a sample
+  loads it into the SPARQL editor.
 - **Query history**: `localStorage` workbench key
-  `"sparql-workbench"` persists `{sparql, mapping, params, history}`
-  with a 50-entry cap. `HistoryEntry` shape:
+  `"sparql-workbench"` persists
+  `{sparql, ontologyTtl, params, history, nlHistory}`, each history with a
+  50-entry cap. `HistoryEntry` shape:
   `{sparql: string, timestamp: number, aqlPreview: string}` (first
   120 chars of AQL). Selecting an entry restores the SPARQL
-  (re-translation is a separate user action).
-- **NL ask history**: separate `localStorage` key `"nl_history"`
-  (matches sister-project convention).
-- **Command palette**: `Mod-K` opens a searchable command palette for
-  Catalogue / Designer-equivalent actions (jump to mapping panel,
-  open OWL roundtrip dialog, switch tenant, etc.).
+  (re-translation is a separate user action). Questions asked are kept in
+  `nlHistory`.
+- **Command palette**: `Mod-K` opens a searchable command palette: translate,
+  run, explain, profile, the panels, the result tabs and refresh schema.
 
 ### 10.8 Theme
 
@@ -3224,9 +3211,10 @@ follows the scope.
 
 ### 10.9 Operational states
 
-Every component renders four explicit states; the `tests/playwright/`
-suite asserts each is reachable. Skipping a state in implementation
-fails the parity check (criterion §3.9).
+The target: every component renders four explicit states. **Not built:** the
+skeleton placeholders and progress bar, "What to try", "Copy diagnostic"
+(**Report a problem**, §10.19, covers it), "Re-run with higher cap", toasts, and
+a Playwright suite asserting each state is reachable.
 
 | State | When | What renders |
 | --- | --- | --- |
@@ -3237,34 +3225,32 @@ fails the parity check (criterion §3.9).
 
 Toast notifications (top-right) are reserved for **transient
 acknowledgements** (saved to history, prefix added, OWL exported).
-Persistent failures live in inline error states, not toasts —
-Playwright cases assert the toast queue stays empty in error scenarios.
+Persistent failures live in inline error states, not toasts.
 
 ### 10.10 Accessibility (a11y)
 
 The workbench commits to **WCAG 2.1 AA** conformance for the v1.0
-release. Concrete commitments:
+release. **Not built:** the checks in the last column, unless it says
+otherwise; the repository has no Playwright or axe-core. Concrete commitments:
 
-| Surface | Commitment | How verified |
+| Surface | Commitment | How it is to be verified |
 | --- | --- | --- |
-| Keyboard navigation | All actions reachable without a mouse; focus-visible ring on every focusable element; tab order matches reading order; `Esc` dismisses every overlay | `tests/playwright/a11y_keyboard.spec.ts` traverses every primary action by `Tab`+`Enter` |
-| Colour contrast | Text + UI component contrast ≥ 4.5:1; large text ≥ 3:1; non-text contrast ≥ 3:1 (covers both the day and night palettes — verified, not assumed) | `tests/playwright/a11y_contrast.spec.ts` runs `axe-core` |
-| Screen-reader labels | All icon-only buttons have `aria-label`; all editors have a visible label and `role="textbox"`; result tables expose row/col headers; status changes are announced via `aria-live="polite"` | `tests/playwright/a11y_aria.spec.ts` |
-| Reduced motion | Respect `prefers-reduced-motion` — disable canvas auto-centring animation, panel slide transitions, and the loading-bar pulse | Playwright test sets the media-query and asserts no `transition` / `animation` styles compute |
-| Editor a11y | CodeMirror 6 ARIA defaults preserved; completion popup is `role="listbox"` with arrow-key navigation; hover docs are reachable via `Mod-K` (not hover-only) | Manual audit checklist in `docs/a11y-audit.md` |
-| Forms (connection dialog, prefix manager, params) | Every input has a programmatic label; errors are linked via `aria-describedby`; submit on `Enter` only inside an explicit form context | `tests/playwright/a11y_forms.spec.ts` |
-| Internationalisation hooks | All user-visible strings live in `ui/src/i18n/en.ts`; component code uses `t("key")` indirection. **No translations ship in v1.0** — the indirection ensures we don't have to refactor when they do (post-v1.0) | `ui/scripts/check-no-hardcoded-strings.mjs` runs in CI |
+| Keyboard navigation | All actions reachable without a mouse; focus-visible ring on every focusable element; tab order matches reading order; `Esc` dismisses every overlay | A Playwright case traverses every primary action by `Tab`+`Enter` |
+| Colour contrast | Text + UI component contrast ≥ 4.5:1; large text ≥ 3:1; non-text contrast ≥ 3:1 (covers both the day and night palettes — verified, not assumed) | `axe-core` in Playwright |
+| Screen-reader labels | All icon-only buttons have `aria-label`; all editors have a visible label and `role="textbox"`; result tables expose row/col headers; status changes are announced via `aria-live="polite"` | Playwright |
+| Reduced motion | Respect `prefers-reduced-motion` — disable canvas auto-centring animation, panel slide transitions, and the loading-bar pulse | Implemented in `ui/src/index.css`; a Playwright case sets the media query and asserts no `transition` / `animation` styles compute |
+| Editor a11y | CodeMirror 6 ARIA defaults preserved; completion popup is `role="listbox"` with arrow-key navigation; hover docs are reachable via `Mod-K` (not hover-only) | Manual audit checklist |
+| Forms (connection dialog, prefix manager, params) | Every input has a programmatic label; errors are linked via `aria-describedby`; submit on `Enter` only inside an explicit form context | Playwright |
+| Internationalisation hooks | User-visible strings move to `ui/src/i18n/en.ts` as components are touched (many still sit in the components); component code uses `t("key")` indirection. **No translations ship in v1.0** — the indirection ensures we don't have to refactor when they do (post-v1.0) | `npm run check:i18n` (`ui/scripts/check-i18n.mjs`) lists strings not moved yet. Advisory: it never fails, and CI does not run it |
 
 Non-goals for v1.0: full RTL support, voice-control optimisation,
-high-contrast theme variant. These are tracked under v1.1 ("UI light
-theme + a11y polish").
+high-contrast theme variant. These are tracked under v1.1.
 
 ### 10.11 UI performance budgets
 
-The shipped UI must respect the budgets below. Local enforcement uses
-Lighthouse CI (`ui/lighthouse.json`); per-PR enforcement uses a
-shared-runner snapshot with throttled "Mobile slow 4G" + 4× CPU
-slowdown.
+Targets for the shipped UI. **Not built:** measuring them. The plan is
+Lighthouse CI and Playwright, per PR, on a shared-runner snapshot with throttled
+"Mobile slow 4G" + 4× CPU slowdown; today CI's `ui` job lints, tests and builds.
 
 | Budget | Target | How measured |
 | --- | --- | --- |
@@ -3273,21 +3259,21 @@ slowdown.
 | Time to Interactive (TTI) | ≤ 3.5 s | Lighthouse, `Performance > TTI` |
 | Total Blocking Time (TBT) | ≤ 300 ms | Lighthouse, `Performance > TBT` |
 | Cumulative Layout Shift (CLS) | ≤ 0.10 | Lighthouse, `Performance > CLS` |
-| JS bundle (gzipped, app + vendor) | ≤ 600 KiB | `vite build` size-report fails CI on regress |
-| First-row render after `/execute` 1k-row response | ≤ 200 ms | `tests/playwright/perf_results.spec.ts` |
-| Cytoscape graph initial layout, 500 nodes / 1000 edges | ≤ 1.5 s | `tests/playwright/perf_graph.spec.ts` |
-| Editor keystroke latency, 5k-line SPARQL document | ≤ 16 ms p95 | `tests/playwright/perf_editor.spec.ts` (synthetic typing benchmark) |
+| JS bundle (gzipped, app + vendor) | ≤ 600 KiB | `vite build` size report |
+| First-row render after `/execute` 1k-row response | ≤ 200 ms | Playwright |
+| Cytoscape graph initial layout, 500 nodes / 1000 edges | ≤ 1.5 s | Playwright |
+| Editor keystroke latency, 5k-line SPARQL document | ≤ 16 ms p95 | Playwright (synthetic typing benchmark) |
 | Mode switch (lens / table ↔ graph / SPARQL ↔ AQL pane focus) | ≤ 80 ms | Playwright timing assertion |
 
-Regression > 25 % on any budget fails CI; smaller regressions surface
-as a non-blocking comment on the PR.
+Once measured, a regression > 25 % on any budget is to fail CI, and a smaller
+one to surface as a non-blocking comment on the PR.
 
 ### 10.12 NL "Ask" bar & suggestions
 
-A single-line "Ask" bar sits above the SPARQL editor (mirrors the sister
-project's NL affordance). Behaviour:
+What the composer (§10.14) does with a question. It began as a single-line
+"Ask" bar above the SPARQL editor. Behaviour:
 
-- **Generate** (button or Enter) calls `POST /nl-translate` with the
+- **Send** (button or Enter) calls `POST /nl-translate` with the
   question and the active `ontology_ttl`; on success it populates both
   the SPARQL and AQL panes and records provenance in the store
   (`sparqlSource = "nl_pipeline"`, plus `NlInfo` telemetry: llm_calls,
@@ -3307,10 +3293,10 @@ project's NL affordance). Behaviour:
 
 ### 10.13 Graph selector
 
-A `GraphSelector` pill in the header (styled like `TenantSelector`) lets
+A `GraphSelector` pill in the header lets
 the user scope the workbench to one ArangoDB named graph (§6.8). It lists
-"All collections" plus every graph from `GET /graphs` with vertex/edge
-counts. Selecting an entry calls `POST /session/graph` and then
+"All collections" plus every graph from `GET /graphs` with its number of
+collections and of edge collections. Selecting an entry calls `POST /session/graph` and then
 re-acquires the now-scoped schema (so the graph view, IRI resolution, and
 NL prompt context all narrow together). Loading and error states are
 rendered inline on the pill; clearing returns to the full-database scope.
@@ -3322,43 +3308,43 @@ The always-visible L0 surface (§10.0). It is the evolution of the flat NL
 
 - Multi-line input; **Enter = Send** the full pipeline (`planSend`,
   §10.0), **Shift+Enter = newline**. Send is disabled on an empty
-  composer and shows a **cancel** control while a pipeline is in flight.
+  composer and while a pipeline is in flight, when it shows a spinner.
 - A **status strip** (`role="status"`) reports the staged pipeline
-  progress and, when disconnected, an inline "Connect to run".
+  progress and, when disconnected, that Send generates and transpiles only.
 - The suggestions dropdown (recent NL history + mined examples + saved-query prompts + `/nl-samples`, §10.12)
-  anchors to the composer; the active tenant/graph scope is shown as an
-  inline context chip.
+  anchors to the composer. The active graph scope shows in the header pill
+  (§10.13).
 - Provenance is recorded exactly as §10.12 specifies
   (`sparqlSource = "nl_pipeline"`, `NlInfo` telemetry); a manual edit in
   the inspector resets it to `"user"`.
 
 ### 10.15 Query inspector (`ui/src/components/QueryInspector.tsx`) — L1
 
-A **collapsible bottom drawer**, closed by default, that hosts the
+A **collapsible drawer** between the composer and the results, closed by default, that hosts the
 editors and power actions previously always-on in the split-pane layout:
 
 - SPARQL (source, §10.2) and AQL (target, §10.3) editors in a
   **drag-resizable split**; each pane independently collapsible. Height
-  and split ratio persist within the session (`qi_height`, `qi_split`,
+  and split ratio persist across reloads (`qi_height`, `qi_split`,
   `qi_sparql_open`, `qi_aql_open`).
 - Power actions live here, not in the header: **Translate**, **Run**,
   **Explain**, **Profile**, **Format AQL**, and AQL **edit-and-rerun**
   via `/execute-aql` reading the live editor document (§10.3).
-- **Auto-opens on error** (toggle in `SettingsMenu`, default on): a
-  translate failure opens it focused on the SPARQL pane; an execution
-  failure opens it on the AQL pane with the offending line highlighted
-  (§10.9).
+- **Auto-opens on error** (toggle in `SettingsMenu`, default on).
+  **Not built:** focusing the pane the error belongs to and highlighting the
+  offending line.
 
 ### 10.16 Settings menu (`ui/src/components/SettingsMenu.tsx`) — L2 gear
 
 A single **gear popover** in the header that consolidates what used to be
 a row of header buttons, keeping the shell decluttered:
 
-- **Panel triggers:** Ontology/mapping (§10.4), Clause outline, Sample
+- **Panel triggers:** Ontology/mapping (§10.4), Conversation, Clause outline, Sample
   queries, Query history, Command palette (`Mod-K`, §10.7), and
   **Report a problem** (§10.19).
-- **Behaviour toggles:** auto-translate, auto-run, NL-direct mode,
-  open-inspector-on-error, results table density, and (v1.1) theme.
+- **Behaviour toggle:** open the inspector on error. The theme switch is in the
+  header (§10.8). The sister project's auto-translate, auto-run and NL-direct
+  toggles are left out on purpose: Send runs the whole pipeline.
 - Preferences that affect persistence are stored per the §10.7 keys;
   purely-visual toggles are session-only.
 
@@ -3369,12 +3355,12 @@ Schema acquisition can be slow on first touch (§6.3), so the UI must
 The connect / introspect flow reflects the catalog's readiness:
 
 - `GET /schema/introspect` may report `status: "pending"` while the
-  analyzer warms; the client polls (`introspectSchemaUntilReady`) instead
-  of blocking, and the store carries `schemaPending` / `schemaAnalyzing`
-  flags.
-- While pending, an **amber banner** shows "Schema is being analyzed"
-  with **Check again** and **Analyze now** (force-reacquire) actions —
-  not a modal, not a spinner that can hang.
+  analyzer warms; the client polls (`schemaIntrospectUntilReady`) instead
+  of blocking, and the store carries `schema.refreshing` /
+  `schema.analyzing`.
+- While pending, the connection bar shows "Analyzing schema…" in amber, and
+  a message says so if polling gives up. **Not built:** a banner with
+  **Check again** and **Analyze now** (force-reacquire) actions.
 - This is the L0-visible counterpart of the operational states in §10.9
   and pairs with the `W_SCHEMA_*` advisories in §6.7 / `SchemaWarningBanner`.
 
@@ -3388,7 +3374,8 @@ mirroring the sister project's schema-graph work:
   (domain, range) class pair render as one bundled arc, expandable on
   click to the individual predicates.
 - **Edge-volume weighting** — arc thickness reflects instance
-  cardinality from analyzer statistics (§6.5) when available.
+  cardinality from analyzer statistics (§6.5) when available. As built, only
+  when the editor holds no ontology; with one, arcs are uniform.
 - **Search / filter** — a class/property search box highlights and
   focuses matches; non-matches dim.
 - **Click-to-expand** — clicking a bundle or class reveals its members
@@ -3419,9 +3406,9 @@ banner it was opened from (from the menu: whichever error is showing).
   long digit runs are masked, and an IRI written outside quotes keeps only its
   local name (`<http://acme.example/ont#salary>` → `<…#salary>`) — an IRI's
   namespace usually names the organisation. That IRI rule is this repo's
-  addition; cypher's cut of the "attempted query" is not ported, because a
-  failed NL → SPARQL generation returns the SPARQL it tried as a separate
-  field (`routes/nl.py`), never inside the error text.
+  addition; cypher's cut of the "attempted query" is not ported, because this
+  service does not append the attempted query to a failed generation's
+  error text.
 * The SPARQL, the AQL and the unreduced error are included only when the user
   ticks "include my query"; the dialog warns that other values can still
   appear and must be checked.
@@ -3439,21 +3426,21 @@ Tests: `ui/src/utils/bugReport.test.ts`, `focusReturn.test.ts`,
 
 ## 11. Third-party tool compatibility (the SPARQL Protocol audience)
 
-Once the W3C Protocol endpoint (§5.2) ships, *machine* clients become
+With the W3C Protocol endpoint (§5.2), *machine* clients are
 the second primary user (alongside the human workbench in §10). This
 section pins the compatibility matrix.
 
 ### 11.1 Compatibility matrix
 
-| Client | Use case | Talks to | Required behaviour | v1.0 status |
+| Client | Use case | Talks to | Required behaviour | Status |
 | --- | --- | --- | --- | --- |
-| **Protégé 5.x** (Stanford, free, JVM desktop OWL editor) | Browse / edit / query the ontology backed by a live ArangoDB | `GET/POST /sparql` | Default `Accept` is `application/sparql-results+xml` for SELECT and `application/rdf+xml` for CONSTRUCT/DESCRIBE; expects `text/turtle` for `GET /sparql` Service Description | Verified-compatible at v1.0; covered by `tests/integration/test_protege_compat.py` (Docker, headless `arq`-driven smoke) |
-| **[Microsoft Ontology Playground](https://github.com/microsoft/Ontology-Playground)** (Microsoft Fabric IQ family, static React app) | Author / inspect / share OWL ontologies; Microsoft Fabric IQ-style RDF/XML round-trip | **No live SPARQL** — file-based: user exports OWL/RDF/XML from `arango-sparql-py` then imports into Playground (or vice versa) | `POST /mapping/export-owl` must support `Accept: application/rdf+xml` returning OWL 2 RDF/XML with classes, datatype properties, object properties (with cardinality restrictions). Round-trip via `POST /mapping/import-owl` accepting the same media type | Verified-compatible at v1.0; covered by `tests/integration/test_ontology_playground_roundtrip.py` (loads a Playground catalogue ontology, imports it, re-exports, asserts triple-bag equality) |
-| **YASGUI** (browser-based SPARQL editor; embeddable JS widget) | Lightweight SPARQL prototyping in a browser | `GET/POST /sparql` (CORS) | `application/sparql-results+json`; needs CORS preflight; reads `X-Response-Time` header for the timer chip | Verified-compatible at v1.0; manual smoke documented in `docs/howto/yasgui.md` |
-| **`rdflib.SPARQLWrapper`** (Python) | Programmatic SPARQL from Python notebooks / scripts | `POST /sparql` (`application/sparql-query`) | All four W3C result formats; honours the wrapper's `setReturnFormat(JSON)` etc. | Verified-compatible at v1.0; `tests/integration/test_sparqlwrapper_smoke.py` |
-| **Apache Jena `arq` CLI** (JVM SPARQL CLI) | Smoke-test queries from a shell | `POST /sparql` | Same as `rdflib`; explicitly used by the Protégé compat test as the headless driver | Verified-compatible at v1.0 |
-| **Oxigraph CLI / pyoxigraph SPARQL client** | Cross-validate against the W3C reference impl | `POST /sparql` | Same | Verified-compatible at v1.0 (already used by `tests/cross/`) |
-| **TopBraid Composer** (TopQuadrant, commercial, OWL editor — listed as AOE's editor parity target, not an `arango-sparql-py` direct target) | Some users may try it against our endpoint | `GET/POST /sparql` | Default behaviour as Protégé | Best-effort; unverified at v1.0 |
+| **Protégé 5.x** (Stanford, free, JVM desktop OWL editor) | Browse / edit / query the ontology backed by a live ArangoDB | `GET/POST /sparql` | Default `Accept` is `application/sparql-results+xml` for SELECT and `application/rdf+xml` for CONSTRUCT/DESCRIBE; expects `text/turtle` for `GET /sparql` Service Description | Documented (`docs/howto/protege.md`). **Not yet:** a recorded run with Protégé, or a smoke test |
+| **[Microsoft Ontology Playground](https://github.com/microsoft/Ontology-Playground)** (Microsoft Fabric IQ family, static React app) | Author / inspect / share OWL ontologies; Microsoft Fabric IQ-style RDF/XML round-trip | **No live SPARQL** — file-based: user exports OWL/RDF/XML from `arango-sparql-py` then imports into Playground (or vice versa) | `POST /mapping/export-owl` must support `Accept: application/rdf+xml` returning OWL 2 RDF/XML with classes, datatype properties, object properties (with cardinality restrictions). Round-trip via `POST /mapping/import-owl` accepting the same media type | Verified by `tests/integration/test_ontology_playground_roundtrip.py` (loads a Playground catalogue ontology, imports it, re-exports, asserts triple-bag equality) |
+| **YASGUI** (browser-based SPARQL editor; embeddable JS widget) | Lightweight SPARQL prototyping in a browser | `GET/POST /sparql` (CORS) | `application/sparql-results+json`; needs CORS preflight; reads `X-Response-Time` header for the timer chip | Documented (`docs/howto/yasgui.md`). **Not yet:** a recorded run |
+| **`rdflib.SPARQLWrapper`** (Python) | Programmatic SPARQL from Python notebooks / scripts | `POST /sparql` (`application/sparql-query`) | All four W3C result formats; honours the wrapper's `setReturnFormat(JSON)` etc. | Verified by `tests/integration/test_sparqlwrapper_smoke.py` |
+| **Apache Jena `arq` CLI** (JVM SPARQL CLI) | Smoke-test queries from a shell | `POST /sparql` | Same as `rdflib` | Documented (`docs/howto/arq.md`); no automated test |
+| **Oxigraph CLI / pyoxigraph SPARQL client** | Cross-validate against the W3C reference impl | `POST /sparql` | Same | Not tested as a client. (`pyoxigraph` is the reference store in `tests/cross/`, in process, not through `/sparql`) |
+| **TopBraid Composer** (TopQuadrant, commercial, OWL editor — listed as AOE's editor parity target, not an `arango-sparql-py` direct target) | Some users may try it against our endpoint | `GET/POST /sparql` | Default behaviour as Protégé | Best-effort; unverified |
 | **SPARQL Update clients** | Write back to the store | — | n/a | **Out of scope** (§2 + §5.3) |
 
 ### 11.2 Protégé-specific compatibility notes
@@ -3468,14 +3455,15 @@ section pins the compatibility matrix.
   and the absence of `sd:UpdateLanguage` so Protégé hides those
   affordances in its UI. Failing to declare these absences makes
   Protégé show greyed-out menus that emit confusing errors.
-- **Named-graph dispatch**: until v1.2 ships `visit_Graph`, queries
-  with `FROM <…>` / `FROM NAMED <…>` are translated as if the dataset
-  were the union default graph (warning surfaced as
-  `W_GRAPH_DATASET_IGNORED`).
-- **Auth**: Protégé sends Basic auth from its connect dialog; the
-  service accepts Basic on `/sparql` and exchanges it for a
-  short-lived session under the hood (no persistent session UI in
-  Protégé, so credentials per-request are the norm).
+- **Named graphs**: `GRAPH` patterns are supported (§6.6, ADR-0001).
+  **Not built:** `FROM <…>` / `FROM NAMED <…>`, and the protocol's
+  `default-graph-uri` / `named-graph-uri` parameters. They are ignored, and the
+  query reads the whole dataset, with no warning yet.
+- **Auth**: `/sparql` takes a session token from `POST /connect`, as
+  `Authorization: Bearer …`, `X-Arango-Session` or `?session=`; outside public
+  mode a request without one uses the env-default connection (§5.2).
+  **Not built:** Basic auth, which Protégé's connect dialog sends. A client
+  that cannot set a header can put `?session=` in the endpoint URL.
 
 ### 11.3 Microsoft Ontology Playground compatibility notes
 
@@ -3485,14 +3473,13 @@ Fabric IQ** (Microsoft's enterprise data-fabric ontology platform).
 Compatibility with `arango-sparql-py` is therefore *file-based*, not
 live-SPARQL:
 
-- The user exports the active mapping as RDF/XML via the workbench's
-  "Export OWL → RDF/XML" button (which calls `POST /mapping/export-owl`
-  with `Accept: application/rdf+xml`) and imports the file in
-  Playground's "Import RDF" dialog.
+- The user exports the active mapping as RDF/XML with
+  `POST /mapping/export-owl` and `Accept: application/rdf+xml`
+  (`docs/howto/ontology-playground.md`; the workbench's Export button saves
+  Turtle) and imports the file in Playground's "Import RDF" dialog.
 - Conversely, the user can author an ontology in Playground, export
   it as RDF/XML, and import via `POST /mapping/import-owl` with
-  `Content-Type: application/rdf+xml` (the resolver's existing OWL
-  loader extends to handle RDF/XML, not just Turtle).
+  `Content-Type: application/rdf+xml`.
 - The RDF/XML emitter must respect Microsoft Fabric IQ's expected
   serialisation (OWL 2 classes, `owl:DatatypeProperty` /
   `owl:ObjectProperty` with cardinality `owl:Restriction` blocks).
@@ -3508,50 +3495,23 @@ live-SPARQL:
 
 ### 11.4 Connectivity recipes (`docs/howto/`)
 
-Each tool gets a one-page how-to under `docs/howto/`. Each recipe is
-**testable** — the same SPARQL string the recipe ships as "first
-query" is the body of the tool's smoke test
-(`tests/integration/test_<tool>_compat.py`). Recipe + test stay in
-lockstep; CI fails if the recipe's snippet drifts from the test's.
+Each tool gets a one-page how-to under `docs/howto/`: prerequisites, connecting,
+a first `SELECT`, an `ASK`, the Service Description, and for the GUI tools a
+transcript section that a person fills in from a real run (still empty for
+Protégé and YASGUI).
 
-Common recipe template (every page):
-
-1. **Endpoint URL** — exactly what to paste into the tool's connect
-   dialog (`http://localhost:8001/sparql` for dev,
-   `https://<host>/sparql` for cloud); when the tool needs a
-   distinct query / update endpoint, both URLs are listed (update is
-   "not supported, see §5.3" — the recipe shows the 405 response so
-   users learn it's a feature not a bug).
-2. **Auth model** — Basic / Bearer / session token / none; for tools
-   that *only* speak Basic we ship a "wrap with `nginx` Bearer
-   adapter" snippet under each recipe.
-3. **Verified-compatible operations** — checked checkboxes for every
-   entry in this tool's row of the §11.1 compatibility matrix.
-4. **Known gaps** — explicit list (e.g. Protégé named-graph 404 with
-   a one-line workaround; YASGUI's auto-completion not seeing our
-   schema; SPARQLWrapper's prefix-rewriting quirks).
-5. **First query** — a 3-line SPARQL snippet the tool can run
-   end-to-end against the bundled `docker compose up` dev dataset.
-6. **Troubleshooting matrix** — the tool's most common error symptom
-   ↔ root cause (`401` → recipe step 2; `405` → §5.3; `406` →
-   `Accept` header drift).
-7. **Round-trip checklist** — for editors with file roundtrip
-   (Protégé OWL save, Microsoft Ontology Playground RDF/XML), the
-   exact `/mapping/{import,export}-owl` calls + the file-format
-   dialog choices that survive the round-trip.
-
-Per-recipe scope (each page is ~ 1 screen; longer pages break the
-"recipe" pattern):
-
-| Recipe | Defining decisions per recipe |
+| Recipe | Covers |
 | --- | --- |
-| `docs/howto/protege.md` | Default `Accept: application/sparql-results+xml`; Service Description fetch; named-graph degradation note (treat the default graph as the union of named graphs); Basic-auth with `nginx` Bearer-adapter sidecar snippet |
-| `docs/howto/ontology-playground.md` | File-based round-trip via `/mapping/{import,export}-owl` with RDF/XML; Microsoft Fabric IQ namespace conventions; how to diff Playground-edited OWL against the live mapping before pushing back |
-| `docs/howto/yasgui.md` | Embed snippet (`<div id="yasgui">` + `Yasgui.default(...)` constructor); CORS allowlist (`CORS_ALLOWED_ORIGINS`, `CORS_EXPOSE_HEADERS`); auto-prefix integration via the analyzer's namespaces |
-| `docs/howto/sparqlwrapper.md` | Python snippet using `rdflib.SPARQLWrapper` with both Bearer + Basic; result-format kwargs (`returnFormat=JSON|XML|CSV|TSV`); pagination pattern via `OFFSET`/`LIMIT` with our truncation warning |
-| `docs/howto/arq.md` | Apache Jena `arq` CLI invocation; `--service` form; ARQ's stricter `Accept` defaults and how the recipe exploits our 406 fallback (§5.2) |
-| `docs/howto/oxigraph.md` | Oxigraph CLI `oxigraph query` against our endpoint; useful as a sanity-check diff vs `pyoxigraph` (the embedded Rust library that backs our cross-validation tests) |
-| `docs/howto/arango-ontoextract.md` | Cross-project deployment topology; one-env-var integration on the AOE side (`AOE_SPARQL_ENDPOINT`); JWT forwarding; CORS allowlist; bidirectional OWL roundtrip |
+| `docs/howto/protege.md` | Default `Accept: application/sparql-results+xml`; the Service Description fetch; a Bearer header for the session |
+| `docs/howto/ontology-playground.md` | File-based round trip via `/mapping/{import,export}-owl` with RDF/XML |
+| `docs/howto/yasgui.md` | Embedding; the CORS allowlist (`CORS_ALLOWED_ORIGINS`) |
+| `docs/howto/sparqlwrapper.md` | A Python script with a Bearer session; result formats |
+| `docs/howto/arq.md` | Apache Jena's `rsparql` against `/sparql` |
+
+**Not built:** recipes for the Oxigraph CLI and for `arango-ontoextract`
+(deployment topology, JWT forwarding, CORS, the OWL round trip); a CI check that
+each recipe's first query is the one its smoke test runs; a sample dataset in
+`docker compose up` for those queries.
 
 A `docs/howto/index.md` table-of-contents lists every recipe with a
 single-line "what's special" summary, so an operator can find the
@@ -3586,9 +3546,9 @@ the ArangoDB semantic stack either depend on it or feed it:
 Already covered in §6.3; restated here for the integration map:
 
 - **Pinned dependency**: the supported band is declared in `pyproject.toml`
-  (extra `[analyzer]`, included in `[service]`), **not here**. It admits the
-  analyzer's current minor (and the previous one while a coordinated raise is in
-  flight) and MUST stay aligned with `arango-cypher-py`'s band: the two are co-installed in sibling dev venvs (CDF installs this package and the analyzer directly, not cypher-py — verified 2026-09-15) and
+  (extra `[analyzer]`, included in `[service]`), **not here**. It runs from the
+  oldest release whose output we read up to an exclusive ceiling, several minors
+  later, and MUST stay aligned with `arango-cypher-py`'s band: the two are co-installed in sibling dev venvs (CDF installs this package and the analyzer directly, not cypher-py — verified 2026-09-15) and
   mutually exclusive bands are unsatisfiable — a lower ceiling silently
   downgrades a co-installed newer analyzer and breaks its consumers (observed
   2026-09-06, CDF `make seed`). Raising the band is therefore a coordinated
@@ -3622,12 +3582,12 @@ Already covered in §6.3; restated here for the integration map:
     → cache invalidation.
 - **Safety env vars enforced upstream** that we must respect when we
   invoke the analyzer in-process: `SCHEMA_ANALYZER_ALLOWED_HOSTS`,
-  `SCHEMA_ANALYZER_CACHE_ROOT`. Our Helm chart / Docker docs surface
-  these as required configuration in production deployments.
+  `SCHEMA_ANALYZER_CACHE_ROOT`. **Not built:** nothing here sets or
+  reads them (Appendix A.5).
 - **Lockstep upgrades**: when the analyzer ships a minor version that
   changes `physicalMapping` shape, our `mapping_from_wire_dict`
-  changes in the same release window. The CI pipeline runs against
-  both the floor and the ceiling of the analyzer pin.
+  changes in the same release window. CI installs the newest release the
+  band admits. **Not built:** a job on the floor.
 - **Requested upstream for search (§6.9.5)**: the `geometry` and `embedding`
   keys on a property mapping, detected from geo and vector indexes
   (arango-schema-analyzer #45, open). This project's reader accepts them
@@ -3654,11 +3614,11 @@ Concrete integration commitments (v1.0 acceptance, criterion §3.11):
 | "Get a Turtle/RDF-XML rendering of the active mapping for Microsoft Ontology Playground" | `POST /mapping/export-owl` with `Accept: text/turtle` or `application/rdf+xml` | §11.3 |
 | "Push a curated OWL back to the live mapping" | `POST /mapping/import-owl` | OWL parser handles Turtle, RDF/XML, JSON-LD, N-Triples |
 | "Stay tenant-isolated when AOE is multi-tenant on `org_id`" | `tenantScope` enforcement at AQL emit (§6.5) | AOE forwards its JWT (with the `org_id` claim) as `Authorization: Bearer …`; **Not built:** reading the claim from the JWT; until then the caller sends the tenant as `X-Tenant-Id` (§6.5.1) |
-| "Cross-origin browser editor in the AOE frontend can call us" | CORS-allowlist the AOE origin; expose the same headers AOE expects (`Authorization`, `Content-Type`, `X-Request-ID`) | `CORS_ALLOWED_ORIGINS` and `CORS_ALLOWED_HEADERS` env vars; defaults documented in `docs/howto/arango-ontoextract.md` |
+| "Cross-origin browser editor in the AOE frontend can call us" | CORS-allowlist the AOE origin; expose the same headers AOE expects (`Authorization`, `Content-Type`, `X-Request-ID`) | `CORS_ALLOWED_ORIGINS`; every request header is allowed |
 | "Validate proposed ontology edits against existing data before promotion" | `POST /validate` (parse-only) for syntactic checks; `POST /sparql` with ASK queries for instance-data assertions; `POST /explain` for plan inspection | AOE's promotion workflow can chain these calls before flipping a `Draft` ontology to `Active` |
 | "Reverse the dependency for offline analysis: AOE owns the OWL, we own the live SPARQL" | The same `MappingBundle` shape is portable between the two | Both projects consume `mapping_from_wire_dict`; AOE-authored bundles validate-load via `/mapping/import-owl` |
 
-A `docs/howto/arango-ontoextract.md` recipe ships with the v1.0 release
+**Not built:** a how-to recipe for this integration, due with v1.0,
 covering: (a) the recommended deployment topology (both services
 behind one ingress, sharing one ArangoDB), (b) JWT token forwarding,
 (c) the CORS configuration, (d) the bidirectional OWL roundtrip, and
@@ -3667,8 +3627,8 @@ this project's `/sparql` URL is the entire integration).
 
 ### 12.3 `arango-cypher-py` (sister — shared substrate)
 
-Not a dependency in either direction, but operationally and
-developmentally a sister:
+Not a dependency in either direction. Both depend on the shared
+`arango-query-core` package, and are otherwise sisters:
 
 - **Shared `MappingBundle` wire shape** (camelCase / snake_case via
   `mapping_from_wire_dict`) — the same fixture corpus exercises both
@@ -3681,12 +3641,12 @@ developmentally a sister:
 - **Shared UI patterns** — §10 explicitly mirrors the sister's
   workbench so a developer fluent in one is immediately productive
   in the other.
-- **Future shared core** (`arango-query-core`, mentioned in the
-  sister's `docs/polyglot_strategy.md`): the resolver, the schema
-  cache, the fingerprint policy, and the analyzer integration are
-  expected to factor out into a shared package when both projects
-  reach v1.0. The PRD acknowledges this as a v1.x carve-out, not a
-  v1.0 deliverable.
+- **Shared core** (`arango-query-core`, on PyPI, extra `[nl]`): the NL engine,
+  its postconditions and few-shot retrieval, and the conceptual mapping model
+  live there, and its `geometry` helpers will serve §6.9. The resolver, the
+  schema cache, the fingerprint policy and the analyzer integration are still
+  separate in each project; moving them is a v1.x carve-out, not a v1.0
+  deliverable.
 
 ---
 
@@ -3702,17 +3662,15 @@ developmentally a sister:
 | Cross-validation vs `pyoxigraph` | `cross` | < 5 s | per-PR (CI-blocking) |
 | Schema-detection unit (heuristic + analyzer mocks + RPT) | unmarked | < 5 s | per-PR (CI-blocking) |
 | Schema-fixture corpus (`tests/schema/fixtures/*.export.json`) | unmarked | < 5 s | per-PR (CI-blocking) |
-| W3C DAWG translation-only harness | `w3c` | ~ 15 s | nightly (separate workflow, post-v1.0) |
-| W3C live-execution harness (Docker) | `w3c` + `integration` | ~ 60 s | nightly + on-demand |
-| Legacy Foxx round-trip (Docker, both services live) | `legacy_roundtrip` + `integration` | ~ 90 s | nightly + on-demand |
-| Schema-detection live (Docker, against seeded PG/LPG/RPT/hybrid datasets) | `schema_live` + `integration` | ~ 30 s | nightly + on-demand |
-| Translator perf benchmark (translation-only timings, gauge regressions) | `bench` | ~ 30 s | per-PR (gauge only — fails only on > 50 % regression) |
-| Performance budget enforcement (§9.4 SLOs) | `perf` | ~ 60 s | per-PR (CI-blocking; > 25 % regression fails) |
+| W3C DAWG translation-only harness | `w3c` | ~ 15 s | nightly (`w3c-nightly.yml`); the 100 % coverage gate (`w3c-coverage` job) is per-PR (CI-blocking) |
+| W3C live-execution harness (Docker) | `w3c` + `integration` | ~ 60 s | per-PR (CI-blocking: `EXPECTED_LIVE_PASSES` and a floor on live passes) + nightly |
+| Schema-detection live (Docker, against seeded PG/LPG/RPT/hybrid datasets) | `schema_live` + `integration` | ~ 30 s | per-PR (CI-blocking) |
+| Performance budget enforcement (§9.4 SLOs) | `perf` | ~ 60 s | per-PR for the three in-process rows (CI-blocking; p95 more than 25 % over the §9.4 target fails); the rest are report-only |
 | Security testing (each row corresponds to a §8.6 STRIDE row) | `security` | ~ 30 s | per-PR (CI-blocking) |
 | Dependency CVE scan (`pip-audit`, `npm audit --omit=dev`) | n/a (CI step) | < 60 s | `scripts/audit_dependencies.sh` in `.github/workflows/dependency-audit.yml` (pull requests, `main`, weekly); §8.6 T17 |
-| NL eval | `eval` | minutes | gated on `RUN_EVAL=1`; baseline-comparison CI-blocking once it lands |
+| NL eval | `eval` | minutes | gated on `RUN_EVAL=1`; the scripted, key-free configuration is per-PR (CI-blocking); live models are run by hand |
 | Vector search live (`arangodb-vector`: a second ArangoDB started with `--vector-index`; compose profile `vector`) | `integration` | < 30 s | per-PR (CI-blocking; fails rather than skips when `ARANGO_VECTOR_URL` is set and the server is unusable) |
-| LDBC SNB ledger ratchet (translation tier, no data; §13.6) | `ldbc` | < 5 s | per-PR (CI-blocking once WP-LDBC-CORPUS lands) |
+| LDBC SNB ledger ratchet (translation tier, no data; §13.6) | `ldbc` | < 5 s | per-PR (CI-blocking) |
 | LDBC SNB execution vs oracles (SF0.1, three layouts, Docker; §13.6) | `ldbc` + `integration` | minutes | nightly + on-demand (non-blocking; feeds the ledger) |
 
 **Security testing rows.** Every file in `tests/security/` carries the
@@ -3753,8 +3711,9 @@ elsewhere name them in that row's **Asserted by** cell.
   expected Turtle graph by RDF isomorphism. A mismatch on a case listed in
   `EXPECTED_LIVE_PASSES` (known to pass) is a hard failure, so a regression
   cannot slide back unnoticed; a mismatch on any other case is reported as
-  `xfail`, with the divergence as the reason, so it surfaces in
-  `COVERAGE_REPORT.md`.
+  `xfail`, with the divergence as the reason. `tests/w3c/LIVE_FAILURES.md`
+  lists every one with its classification (generated from
+  `LIVE_FAILURE_LABELS.json`).
 - **Cross-validation harness** (`tests/cross/`) runs the same SPARQL
   against `pyoxigraph` (the W3C-conformant Rust triplestore via Python
   bindings) and against a tiny in-memory AQL-subset interpreter
@@ -3774,9 +3733,9 @@ elsewhere name them in that row's **Asserted by** cell.
   test.
   Bindings must match by bag (or by order, for `ORDER BY` cases). This
   is the fastest way to catch a translator bug — every visitor change
-  should land with at least one cross case. The harness runs in six
-  modules so the same ground truth covers every physical model and the
-  subtler algebra constructs:
+  should land with at least one cross case. The core modules, so that the
+  same ground truth covers every physical model and the subtler algebra
+  constructs (the directory holds many more, one per concern):
   - `test_bgp_select_cross.py` — the **PG** (collection-per-class)
     model across the full clause matrix (BGP, FILTER, BIND, OPTIONAL,
     aggregates, joins, ORDER BY).
@@ -3898,11 +3857,17 @@ longer a v1.0 acceptance gate. The W3C DAWG suite (§13.5, 100% of
 in-scope query-eval coverage — CI-asserted) is the sole correctness gate
 going forward. No
 Foxx harness, no vendored Foxx fixtures, no `tests/legacy_roundtrip/`
-exists or will be built.
+exists or will be built. (`tests/legacy/test_legacy_semantic_parity.py` runs
+queries copied from the legacy test suite against pyoxigraph. It needs
+`references/arango-sparql`, is skipped without it, and gates nothing.)
 
 ### 13.5 Coverage targets per release
 
-| Release | W3C query-evaluation | Cross cases | Goldens | Schema fixtures | Legacy round-trip parity |
+Rows `v0.1` to `v0.17` are translator slices, not package releases. The columns
+after the first percentage were counted as each slice landed; from `v0.12` on,
+"Cross cases" holds the XFAILs left instead.
+
+| Slice or release | W3C query-evaluation | Cross cases | Goldens | Schema fixtures | Legacy round-trip parity |
 | --- | --- | --- | --- | --- | --- |
 | v0.1 (initial) | 15.0 % | 39 | 50+ | 0 | 0 % |
 | v0.2 (after `SequencePath` / `InvPath`) | 17.0 % | 39 | 60+ | 0 | 0 % |
@@ -3920,13 +3885,15 @@ exists or will be built.
 | v0.14 (SPARQL §17.2.1 unbound-in-expression + UNION-scope propagation fix) | 94.1 % (+2.0 pp; 5 W3C tests closed: `_translate_expr` now emits `null` + `W_UNBOUND_VARIABLE_IN_EXPR` warning for truly-unbound variables per SPARQL §17.2.1 error semantics — fixes FILTER / BIND / COALESCE / DATATYPE / arithmetic uniformly via AQL null-propagation; separately, `union_paths._spawn_child` now propagates `graph_scope` so GRAPH variables don't drop on UNION descent — fixes pp35) | 15 | 238 | 0 | 0 % |
 | v0.15 (long-tail correctness batch: empty `IN`/`NOT IN`, nested-`MulPath` collapse, XSD constructor casts) | 95.3 % (+1.2 pp; 3 W3C tests closed: empty-set `IN ()`/`NOT IN ()` rdf:nil handling — `notin01`; nested transitive-path modifier collapse `((:p)*)*` → `:p*` — `pp37`; XSD `Function`-node casts `xsd:double`/`xsd:integer`/… — `agg-err-02`) | 12 | 241 | 0 | 0 % |
 | v0.16 (`Builtin_TIMEZONE` → xsd:dayTimeDuration) | 95.7 % (+0.4 pp; 1 W3C test closed: `TIMEZONE(?dt)` returns an xsd:dayTimeDuration via lexical-offset substring math — `Z`/`±00:00` → `PT0S`, `-08:00` → `-PT8H`, `+05:30` → `PT5H30M`, no-timezone → error→null/unbound — `functions/timezone-01`) | 11 | 242 | 0 | 0 % |
-| **v0.17 (current — MINUS+OPTIONAL conditional-add, ADR-0002 Problem 2)** | **96.4 % (+0.7 pp; 2 W3C tests closed: `negation/full-minuend` + `negation/part-minuend`. An OPTIONAL inside MINUS re-binding an already-bound variable is a SPARQL §18.2.5.2 conditional-add (compat FILTER, not a fresh binding) plus a §8.3.4 disjoint-domain overlap guard. Binding-validated vs pyoxigraph in `tests/cross/test_minus_optional_cross.py`; the AQL-subset interpreter now executes the `LET = LENGTH((…))` probe, which also retro-fitted cross-validation onto the previously goldens-only MINUS/EXISTS suite.)** | **9** | **244** | **0** | **0 %** |
-| **v1.0 (acceptance)** | **≥ 25 %** ✅ (currently 60.1 %; ceiling stays in force as smaller buckets close) | **≥ 80** | **≥ 100** | **full corpus incl. RPT + RPT-hybrid** | **≥ 90 % of legacy SELECT/ASK fixtures** |
-| v1.1 | 35 % (after `MulPath` + `AlternativePath` + `NegatedPath` close the property-path bucket) | 100 | 130 | + property-path-aware fixtures | ≥ 95 % |
+| **v0.17 (MINUS+OPTIONAL conditional-add, ADR-0002 Problem 2)** | **96.4 % (+0.7 pp; 2 W3C tests closed: `negation/full-minuend` + `negation/part-minuend`. An OPTIONAL inside MINUS re-binding an already-bound variable is a SPARQL §18.2.5.2 conditional-add (compat FILTER, not a fresh binding) plus a §8.3.4 disjoint-domain overlap guard. Binding-validated vs pyoxigraph in `tests/cross/test_minus_optional_cross.py`; the AQL-subset interpreter now executes the `LET = LENGTH((…))` probe, which also retro-fitted cross-validation onto the previously goldens-only MINUS/EXISTS suite.)** | **9** | **244** | **0** | **0 %** |
+| Reclassified 2026-09-10 (federation and result-format cases counted out of scope) | **100 % of in-scope (239/239)**, held by CI since | | | 9 | waived |
+| **v1.0 (acceptance)** | **≥ 25 %** ✅ | **≥ 80** | **≥ 100** ✅ | **full corpus incl. RPT + RPT-hybrid** ✅ | waived (ADR-0003) |
+| v1.1 | 35 % ✅ (property paths shipped) | 100 | 130 ✅ | + property-path-aware fixtures | waived (ADR-0003) |
 
 **Reading the v0.1 W3C number.** `tests/w3c/analyze_coverage.py` runs every
 query against an *empty* resolver (`SchemaResolver.from_turtle("",
-default_collection="Document")`) — the W3C DAWG corpus uses ad-hoc test
+default_collection="Document")`, and since `v0.12` with
+`permissive_class_resolution=True`) — the W3C DAWG corpus uses ad-hoc test
 data per case, so a global resolver would not match anything. As a
 result, the 15.0 % headline counts only queries the **visitor accepts
 without any schema knowledge** (BGP/PROJECT/FILTER/etc. over the
@@ -3967,23 +3934,18 @@ with the Protocol / Service-Description / CSV suites, and
 The §3.1 30 %-ratio sub-clause is thereby **trivially satisfied** —
 there are no in-scope algebra XFAILs to concentrate.
 
-**Cross-subject `OPTIONAL` on the Document/PG model (ADR-0002 Problem 1
-Options B/C) remains a genuine future capability, not a W3C gap.** The
-spec-faithful RPT path (Option A) shipped at v0.17
-(`arango_sparql/translate/optional_crosssubject.py`,
-golden + pyoxigraph-validated); the Document/PG Options B/C stay
-deferred because neither is both cheap and non-lossy (Document
-emulation inherits the variable-predicate carve-out → live-XFAIL) —
-but **no in-scope W3C case requires them** (the 2 cases once attributed
-to them are result-format tests). The storage-model-dependent design
-analysis is captured in **ADR-0002**. Active development should pivot to
-workstreams with clear, non-lossy wins (NL→SPARQL, executor, UI).
+**Cross-subject `OPTIONAL` on the Document/PG model** (ADR-0002 Problem 1)
+shipped later for a constant predicate: `?s :knows ?o . OPTIONAL { ?o :name ?n }`
+becomes a correlated subquery (`arango_sparql/translate/optional_subquery.py`,
+WP-LDBC-OPT). With a variable predicate (`OPTIONAL { ?o ?p2 ?o2 }`) it is still
+refused outside RPT, and no in-scope W3C case needs it (the 2 cases once
+attributed to it are result-format tests).
 
 | Slice | Algebra XFAILs unlocked | Approximate W3C bump | Notes |
 | --- | ---: | ---: | --- |
 | ✅ `OPTIONAL` re-binds variable inside MINUS | 2 | +0.7 pp (shipped v0.17) | **Done — ADR-0002 Problem 2.** OPTIONAL inside MINUS re-binding an already-bound variable (`full-minuend`/`part-minuend`) is a model-independent §18.2.5.2 conditional-add (compat FILTER) + §8.3.4 disjoint-domain overlap guard. `visit_LeftJoin` + `_translate_probe`; goldens (`minus_optional_*`) + pyoxigraph parity (`tests/cross/test_minus_optional_cross.py`). |
 | ✅ `OPTIONAL` cross-subject — RPT-native (Option A) | 0 (harness is Document) | +0 pp (shipped v0.17) | **Done — ADR-0002 Problem 1 Option A.** Cross-subject OPTIONAL (`?s :knows ?o . OPTIONAL {?o ?p2 ?o2}`) on RPT lowers to a `[null]`-padded left-join scan of the triples table (`optional_crosssubject.py`); variable predicate binds the predicate column directly (spec-correct). Goldens + pyoxigraph parity (`tests/cross/test_optional_crosssubject_cross.py`). Scores 0 W3C points because the harness runs Document/PG, not RPT — pure spec-faithfulness for real RPT deployments. |
-| `OPTIONAL` cross-subject — Document/PG emulation (Options B/C) | 0 in-scope | future capability | **Deferred — see ADR-0002 Problem 1.** A genuine future capability, but **not required by any in-scope W3C case**: the two cases once attributed to it (`tvs02`/`jsonres02`) are in fact TSV/JSON result-format serialization tests, now counted out-of-scope. Option B inherits the variable-predicate carve-out (`?p2` binds an attribute name, not the IRI → live-XFAIL), and Option C adds `_uri → collection` resolution for true multi-collection PG/LPG. ADR-0002 records the option matrix and recommended sequencing; pick it up when a real query needs cross-subject OPTIONAL on Document/PG. |
+| 🟡 `OPTIONAL` cross-subject — Document/PG (Options B/C) | 0 in-scope | n/a | **Constant predicates shipped** as a correlated subquery (`optional_subquery.py`, WP-LDBC-OPT; §6.6). A variable predicate on a cross-subject OPTIONAL is still refused outside RPT. No in-scope W3C case needs it: the two once attributed to it (`tvs02`/`jsonres02`) are result-format tests, counted out of scope. |
 | `ServiceGraphPattern` + OPTIONAL-body-ServiceGraphPattern + SERVICE parse-recursion | out of scope | n/a | Federated SPARQL (`SERVICE`). Out of scope for v1.0 — dispatches to a remote endpoint, no AQL analog. The whole W3C `service/` manifest (7 cases) is counted out-of-scope, like the Protocol / Service-Description suites; the two `SparqlParse` "maximum recursion depth" failures are both SERVICE queries (bumping `sys.setrecursionlimit` would let them parse, then they'd re-XFAIL on `ServiceGraphPattern` anyway), so they travel with federation. Revisit only in a post-v1.0 federation slice. |
 
 *Already shipped:* `SequencePath` (`:p/:q`) + `InvPath` (`^:p`)
@@ -4011,8 +3973,8 @@ slice** (v0.5 → v0.6) contributed +1.5 pp (+4 W3C tests;
 probes each arm in a throwaway child to discover its bound
 variables, then re-emits each arm with the full union-schema
 projection and concatenates via AQL `UNION(…)`; AlternativePath
-desugars to a UNION of single-triple BGPs and shares the emitter,
-yielding byte-for-byte identical AQL. **The FILTER builtins +
+desugars to a UNION of single-triple BGPs and shares the emitter
+(it has combined them with `UNION_DISTINCT` since; §6.6). **The FILTER builtins +
 empty-BGP slice** (v0.6 → v0.7) contributed +3.6 pp (+9 W3C
 tests; 37.9 % → 41.5 %) by adding `Builtin_IF`, `Builtin_CONCAT`,
 `Builtin_LANG`, and `Builtin_LANGMATCHES` (with full RFC 4647
@@ -4347,10 +4309,10 @@ cannot produce). `visit_LeftJoin` detects the case (subject in
 `var_to_expr` but not `var_to_doc_alias`, RPT mode active; in a
 mapping that also has documents, only when the subject's triple can be
 in one triples table alone, #191) and
-routes to the emitter; PG/LPG/default cross-subject OPTIONALs
-keep raising the structured rejection. It scores 0 W3C points
+routes to the emitter. PG/LPG/default cross-subject OPTIONALs were
+still refused at that slice; constant predicates have shipped since. It scores 0 W3C points
 because the harness runs the Document/PG model, not RPT — so
-`tsv02`/`jsonres02` stay XFAIL pending the lossy Options B/C —
+`tsv02`/`jsonres02` stayed XFAIL (both are now counted out of scope) —
 but it gives real RPT deployments correct behaviour, and it is
 binding-validated, not goldens-only: the AQL-subset interpreter
 gained a row-list correlated subquery (`LET x = ( … RETURN
@@ -4359,24 +4321,12 @@ gained a row-list correlated subquery (`LET x = ( … RETURN
 (`tests/cross/test_optional_crosssubject_cross.py`) for the
 fan-out, single-match, and no-match→null-pad cases.
 
-Carve-out (still in force from v0.3): the variable-predicate
-unbound-subject branch binds `?p` to the attribute *name* (a
-string) rather than the predicate IRI, so the 27 affected W3C
-tests that *translate* are recorded as live-execution XFAILs in
-`tests/w3c/test_w3c_live_execution.py::SKIP_REASONS`. Lifting the
-carve-out is the "per-class attribute-name to predicate-URI
-mapping" follow-up slice — extending `SchemaResolver` with an
-`attribute_to_uri` dict per class, emitting
-`LET p = @_attrmap[k]` and `FILTER p != null` against it.
-
-The §3.1 acceptance criterion's > 30 % single-bucket ceiling
-constrains *future* slices: today's largest algebra bucket
-(`MulPath :p*` at 7/39 = 17.9 %) is comfortably under the 30 %
-ceiling — `Graph` slid completely out of the top-XFAIL list
-after the v0.9 slice. The next natural slice is `MulPath`
-(`:p+`, `:p*`, `:p?`), which now contains 11 algebra XFAILs
-(the original 9 plus the 2 that cleared the GRAPH hurdle in
-v0.9) for an approximate +4.4 pp bump.
+The v0.3 carve-out is closed: with declared datatype properties, a
+variable predicate binds `?p` to the predicate IRI
+(`SchemaResolver.attribute_uri_map`; §6.6). Only an ontology that declares
+none still binds the attribute name. `SKIP_REASONS` in
+`tests/w3c/test_w3c_live_execution.py` now holds only cases that need
+inference.
 
 ### 13.6 LDBC SNB benchmark (validation + performance)
 
@@ -4510,9 +4460,9 @@ the development loop.
 | MIT LICENSE, CONTRIBUTING, SECURITY, CI workflow | §3.16 | ✅ |
 | Initial PRD published; Round 1 (ops + security spines) + Round 2 (hardening + spec-fill) + Round 3 (TOC + glossary + RFC 2119 conventions) + Round 4 (cross-section consistency + Appendix A coverage) PRD revisions on `main` | n/a | ✅ |
 
-**Out of scope for v0.x.** W3C SPARQL Protocol (`/sparql`); RPT
-visitor; multi-tenancy enforcement at AQL emit; performance budgets;
-threat model; UI workbench beyond skeleton.
+**Landed in 0.x ahead of v1.0.** The W3C SPARQL Protocol (`/sparql`), the RPT
+visitor, tenant enforcement at AQL emit, performance budgets, the threat model,
+the workbench, and the PyPI releases (from 0.2.0, 2026-09-21).
 
 ### v1.0 (the "complete SPARQL service" milestone)
 
@@ -4525,20 +4475,23 @@ W3C Protocol endpoint shipping. Operations spine (perf budgets,
 observability, deployment, runbook) and security spine (threat-model
 test enforcement, security-testing rows) gate the public release tag.
 
+In the lists below, ✅ marks what has shipped; **Open** marks what has not.
+
 **Translator + protocol**
 
-- W3C SPARQL 1.1 Protocol endpoint (§5.2)
-- Service Description response (`text/turtle`)
-- Result-format content negotiation (JSON / XML / CSV / TSV)
+- ✅ W3C SPARQL 1.1 Protocol endpoint (§5.2)
+- ✅ Service Description response (`text/turtle`)
+- ✅ Result-format content negotiation (JSON / XML / CSV / TSV)
 - ✅ Edge-collection traversal in `visit_BGP` for both `DEDICATED_COLLECTION`
   and `GENERIC_WITH_TYPE` styles — shipped (`visitor.py::_emit_edge_triple`
   + `visit_LeftJoin`; goldens in `tests/translate/edge_traversal.yml`). The
   object-property edge-traversal XFAIL bucket is at zero in
   `tests/w3c/COVERAGE_REPORT.md`.
-- ASK / SELECT response in W3C SPARQL Results shapes
+- ✅ ASK / SELECT response in W3C SPARQL Results shapes
 - ✅ W3C query-evaluation coverage ≥ 25 % — at 100 % of in-scope
   translation (239/239; federation + result-format counted out-of-scope)
-  and 64.9 % live-execution (`tests/w3c/COVERAGE_REPORT.md`)
+  and 71.7 % live-execution (137/191 on 2026-12-26,
+  `tests/w3c/LIVE_FAILURES.md`; CI fails below 124)
 - ✅ Full nightly W3C workflow on `main` — shipped
   (`.github/workflows/w3c-nightly.yml`); the per-PR evaluation gate
   (`EXPECTED_LIVE_PASSES`) runs in `ci.yml`'s `integration` job
@@ -4550,14 +4503,15 @@ test enforcement, security-testing rows) gate the public release tag.
   blank-node `STARTS_WITH` heuristic) — shipped
   (`resolver.py`, `visitor.py::_emit_rpt_*`, goldens in
   `tests/translate/rpt.yml`)
-- Mixed-model BGP support (a single SPARQL BGP whose triples touch two
+- ✅ Mixed-model BGP support (a single SPARQL BGP whose triples touch two
   or more of `COLLECTION` / `LABEL` / `RPT`, joined on `_uri` /
   `subject_uri`)
-- Resolver reads `phys:mappingStyle` and the `phys:triplesCollection` /
+- ✅ Resolver reads `phys:mappingStyle` and the `phys:triplesCollection` /
   `phys:*Column` family of OWL annotations
-- Hybrid-schema parity with the legacy Foxx fixtures (criterion §3.7)
+- ~~Hybrid-schema parity with the legacy Foxx fixtures (criterion §3.7)~~
+  waived (ADR-0003)
 
-**Schema layer**
+**Schema layer** (✅ all shipped)
 
 - `arango_sparql.schema.detect.classify_schema` (heuristic, returns one
   of `pg | lpg | rpt | hybrid | unknown`)
@@ -4570,7 +4524,7 @@ test enforcement, security-testing rows) gate the public release tag.
   `schema.cache.SchemaCache`)
 - `_require_analyzer_unless_opted_out()` startup guard, gated by
   `SCHEMA_ANALYZER_REQUIRED` (boot-time) + `ARANGO_SPARQL_ALLOW_HEURISTIC`
-  (per-request fallback) — the four combinations documented in §6.3.4
+  (heuristic allowed) — the four combinations documented in §6.3.4
 - Schema HTTP surface: `/schema/{introspect, properties, summary,
   statistics, status, invalidate-cache, force-reacquire}` +
   `/mapping/{import-owl, export-owl}` (§6.4)
@@ -4579,15 +4533,16 @@ test enforcement, security-testing rows) gate the public release tag.
 - Sharding: `physicalMapping.shardFamilies` honoured in cross-shard AQL
 
 **UI / Workbench (§10)** — detailed work-package tracking lives in
-[`implementation_plan.md`](implementation_plan.md) (**WP-UI-\***).
+[`implementation_plan.md`](implementation_plan.md) (**WP-UI-\***). All of it has
+shipped except where an item says **Open**.
 
 - **Chat-first workbench shell (§10.0, WP-UI-SHELL):** `ChatComposer`
   (L0), collapsible `QueryInspector` (L1), `SettingsMenu` gear (L2), and
   the `planSend` pipeline helper — the header reduced to
-  title + connection + graph/tenant + gear
-- **Schema-catalog readiness UX (§10.17):** `schemaPending` /
-  `schemaAnalyzing` polling with an amber "being analyzed" banner instead
-  of an indefinite spinner
+  title + connection + graph + theme + gear
+- **Schema-catalog readiness UX (§10.17):** polling with an "Analyzing
+  schema…" cue instead of an indefinite spinner. **Open:** the banner with
+  **Check again** and **Analyze now**
 - **Schema-graph scalability (§10.18):** relationship bundling, search,
   edge-volume weighting, click-to-expand
 - SPARQL editor (`SparqlEditor.tsx`) at parity with `arango-cypher-py`'s
@@ -4603,8 +4558,8 @@ test enforcement, security-testing rows) gate the public release tag.
 - Mapping panel with OWL roundtrip (`/mapping/import-owl`,
   `/mapping/export-owl`)
 - Results panel with a literal-collapse toggle on the graph tab, and a Cytoscape | Conceptual switch (Conceptual styles the same result from the ontology)
-- Connection bar with platform login (no dialog on BYOC), auto-defaults, schema introspection,
-  optional tenant selector
+- Connection bar with platform login (no dialog on BYOC), auto-defaults, schema introspection.
+  **Open:** the tenant selector
 - `localStorage` workbench (`"sparql-workbench"`) with 50-entry history
 - `Mod-K` command palette
 - Arango palette with day/night themes (§10.8)
@@ -4612,36 +4567,36 @@ test enforcement, security-testing rows) gate the public release tag.
 **Third-party tool compatibility (§11)**
 
 - Verified-compatible with **Protégé 5.x** (Service Description fetch,
-  XML SELECT results, ASK boolean, CONSTRUCT/DESCRIBE RDF responses);
-  smoke test in `tests/integration/test_protege_compat.py`
-- Verified-compatible with **Microsoft Ontology Playground**
+  XML SELECT results, ASK boolean, CONSTRUCT/DESCRIBE RDF responses).
+  **Open:** a recorded run or a smoke test
+- ✅ Verified-compatible with **Microsoft Ontology Playground**
   (RDF/XML round-trip via `/mapping/{import,export}-owl`); smoke test
   in `tests/integration/test_ontology_playground_roundtrip.py`
-- Verified-compatible with **YASGUI**, **`rdflib.SPARQLWrapper`**,
-  **Apache Jena `arq`**, **Oxigraph CLI**
-- One-page how-tos under `docs/howto/` for each tool
+- ✅ **`rdflib.SPARQLWrapper`** (smoke test). **Open:** recorded runs for
+  **YASGUI**, **Apache Jena `arq`** and the **Oxigraph CLI**
+- One-page how-tos under `docs/howto/` for each tool. **Open:** the Oxigraph CLI
 
 **Cross-project integration (§12)**
 
-- `arango-ontoextract` integration recipe (`docs/howto/arango-ontoextract.md`):
+- **Open:** `arango-ontoextract` integration recipe under `docs/howto/`:
   bidirectional OWL roundtrip, JWT forwarding, CORS, deployment
   topology
 - AOE PRD Q7 ("Read-only SPARQL endpoint for standard RDF tooling")
   marked as resolved with a back-link to this PRD
-- Shared schema-fixture corpus with `arango-cypher-py` (the fixtures
+- ✅ Shared schema-fixture corpus with `arango-cypher-py` (the fixtures
   in `tests/schema/fixtures/` are the same shape both projects parse
   via `mapping_from_wire_dict`)
 
 **Release**
 
-- First public PyPI release (§3.16)
-- Schema-detection corpus complete (PG, LPG, RPT, all four hybrid
+- ✅ First public PyPI release (§3.16): 0.2.0, 2026-09-21
+- ✅ Schema-detection corpus complete (PG, LPG, RPT, all four hybrid
   permutations, multi-tenant, sharded — §13.3) (§3.5)
-- Legacy round-trip parity ≥ 90 % (§13.4) (§3.7)
-- All seven `docs/howto/*.md` recipes published (§11.4) (§3.10)
-- SBOM artefact attached to v1.0 git tag (§16) (§3.16)
-- Operational runbook published (`ops/runbook.md`) (§15.6) (§3.16)
-- Compliance-mapping document published (`docs/compliance/`) (§17.6) (§3.14)
+- ~~Legacy round-trip parity ≥ 90 % (§13.4) (§3.7)~~ waived (ADR-0003)
+- **Open:** all seven recipes published (§11.4; five are) (§3.10)
+- **Open:** SBOM artefact attached to v1.0 git tag (§17.6) (§3.16)
+- **Open:** operational runbook published (§15.6) (§3.16)
+- **Open:** compliance-mapping document published (`docs/compliance/`) (§17.6) (§3.14)
 
 **Out of scope for v1.0** (deferred or non-goal — listed so reviewers
 can see what we're not doing):
@@ -4649,17 +4604,14 @@ can see what we're not doing):
 - SPARQL Update — explicit non-goal (§2, §5.3); endpoint returns 405.
 - `SERVICE` keyword for federation — non-goal (§2); deferred to v2.
 - WebSocket / SSE streaming variants — deferred to v2.
-- UI light theme — deferred to v1.1.
 - TopBraid Composer verified-compatibility — deferred to v1.1
   (best-effort at v1.0).
 - Self-hosted-LLM connector recipe (Ollama / vLLM) — deferred to
   v1.1.
 - Cross-replica session backend (Redis) — deferred to v2 (v1.0 keeps
   in-process sessions per §15.4).
-- `arango-query-core` extraction — deferred to v1.x (architectural
-  carve-out only after both projects reach v1.0).
-- Property-path expansion — `SequencePath` (`:p/:q`) and `InvPath` (`^:p`) ship in v1 (see PRD §6.6 row); `MulPath`, `AlternativePath`, and `NegatedPath` deferred to v1.1.
-- Named-graph dispatch (`visit_Graph`) — deferred to v1.2.
+- Moving the resolver, schema cache, fingerprint policy and analyzer
+  integration into `arango-query-core` — deferred to v1.x (§12.3).
 
 ### v1.1 (depth on translation + UI polish)
 
@@ -4668,21 +4620,21 @@ the workbench polish that v1.0 deferred.
 
 | Exit criterion | §-ref / Notes |
 | --- | --- |
-| Property-path expansion — close remaining `MulPath` (`:p+`, `:p*`, `:p?`), `AlternativePath` (`:p\|:q`), and `NegatedPath` (`!:p`) buckets | §6.6 row promoted from 🟡 (v1 partial — Sequence/Inverse shipped) → ✅ |
-| `visit_ConstructQuery` (RDF output: `text/turtle` / `application/n-triples` / `application/rdf+xml` / `application/ld+json`) | §5.2 RDF formats |
-| W3C query-evaluation coverage ≥ 35 % | §13.5 v1.1 row |
+| Property-path expansion — close remaining `MulPath` (`:p+`, `:p*`, `:p?`), `AlternativePath` (`:p\|:q`), and `NegatedPath` (`!:p`) buckets | ✅ shipped early (§6.6) |
+| `visit_ConstructQuery` (RDF output: `text/turtle` / `application/n-triples` / `application/rdf+xml` / `application/ld+json`) | ✅ shipped early (§5.2) |
+| W3C query-evaluation coverage ≥ 35 % | ✅ 100 % of in-scope (§13.5) |
 | UI light theme | §10.8 — **delivered early** (Arango palette + day/night, cypher-py parity) |
 | "Schema-discovered prefix" autocompletion in the SPARQL editor | §10.2 (analyzer namespaces → typed prefix suggestions) |
 | TopBraid Composer compatibility verified | §11.1 best-effort row promoted to verified |
-| `arango-query-core` extraction kicked off | §12.3 (shared resolver / cache / fingerprint / analyzer integration with `arango-cypher-py`) |
+| `arango-query-core` extraction | 🟡 The package is published and holds the NL engine and mapping model; the rest is open: §12.3 (shared resolver / cache / fingerprint / analyzer integration with `arango-cypher-py`) |
 | Self-hosted-LLM connector recipe (Ollama, vLLM) | §17.4 closing paragraph |
 | Light-theme a11y audit complete | §10.10 expanded to cover both themes |
 
-**Out of scope for v1.1.** Named-graph dispatch (v1.2); SPARQL Update
+**Out of scope for v1.1.** SPARQL Update
 (non-goal); federation (v2).
 
-**Editorial follow-up tracked here.** §6 of this PRD has grown to ~400
-lines after the §6.5 multi-tenancy/sharding expansion. v1.1 may split
+**Editorial follow-up tracked here.** §6 of this PRD has grown to about
+1,400 lines. v1.1 may split
 it into a normative §6 conceptual section + a separate `docs/architecture/
 schema-mapping-reference.md` containing the OWL contract tables and
 schema-shape status table — keeping §6 short while preserving the
@@ -4699,11 +4651,11 @@ that need a fundamentally different AQL emission strategy.
 
 | Exit criterion | §-ref / Notes |
 | --- | --- |
-| `visit_Graph` — named-graph routing to per-graph collections or to a graph-name attribute discriminator | §6.6 row promoted from 🔴 → ✅ |
+| `visit_Graph` — named-graph routing to per-graph collections or to a graph-name attribute discriminator | ✅ shipped early, by attribute (§6.6, ADR-0001) |
 | ✅ `Variable predicates` — attribute-name to predicate-URI mapping landed early (v1.x): `SchemaResolver.attribute_uri_map` + `@attr_uris` bound reverse map; string fallback only for property-free ontologies | §6.6 row promoted from 🟡 v1 partial → ✅ |
 | Graph Store HTTP Protocol (`/graph?graph=…`) | §5.3 row promoted to in-scope |
-| W3C query-evaluation coverage ≥ 50 % | §13.5 |
-| `arango-query-core` first stable release (consumed by both `-cypher-py` and `-sparql-py`) | §12.3 |
+| W3C query-evaluation coverage ≥ 50 % | ✅ 100 % of in-scope (§13.5) |
+| `arango-query-core` first stable (1.0) release; both projects already consume its 0.3.x | §12.3 |
 
 **Out of scope for v1.2.** Federation; Redis session backend.
 
@@ -4728,21 +4680,25 @@ v3 conversation.)
 ## 15. Deployment & operations
 
 This section is normative for v1.0 — operators should be able to ship the
-service into a real cluster from this spec alone. The reference artefacts
-live under [`ops/`](../../ops/) (added in v1.0).
+service into a real cluster from this spec alone.
+
+**Not built:** the Kubernetes manifests (`ops/k8s/`), the Helm chart
+(`ops/helm/`), the sizing calculator, the cache-warming script, the example
+values file and the runbook file that this section describes. They are v1.0
+deliverables; [`ops/`](../../ops/) holds only `prometheus/alerts.yaml` today. The
+deployment in use is BYOC (§15.8).
 
 ### 15.1 Reference deployment topologies
 
 | Topology | When to use | Notes |
 | --- | --- | --- |
-| **Single container, single ArangoDB** | Local dev, demos, AOE single-tenant install | The shipped `docker-compose.yml`. Single Uvicorn worker; metrics on `:9090`. |
-| **K8s `Deployment`, 2+ replicas, in-cluster ArangoDB cluster** | Default production | Replicas behind a `Service`; in-process session affinity required (see §15.4). Reference manifest: `ops/k8s/deployment.yaml`. |
-| **K8s `Deployment`, 2+ replicas, ArangoOasis (managed)** | Production with managed ArangoDB | Same as above; uses Oasis JWT and CA bundle via `ARANGO_CA_BUNDLE_PATH`. |
+| **Single container, single ArangoDB** | Local dev, demos, AOE single-tenant install | The `Dockerfile` (API on `:8000`, metrics on `:9090`), one Uvicorn worker. `docker-compose.yml` starts ArangoDB only, for development and tests. |
+| **K8s `Deployment`, 2+ replicas, in-cluster ArangoDB cluster** | Default production | Replicas behind a `Service`; in-process session affinity required (see §15.4). **Not built:** the reference manifest. |
+| **K8s `Deployment`, 2+ replicas, ArangoOasis (managed)** | Production with managed ArangoDB | Same as above; uses Oasis JWT. **Not built:** a CA bundle setting (`ARANGO_CA_BUNDLE_PATH`, Appendix A.4). |
 | **Sidecar in AOE pod** | When AOE is the only consumer | One-replica deployment co-located with AOE; UDS or `localhost` only. |
 
-The reference Helm chart (`ops/helm/arango-sparql-py/`) is the source of
-truth — the manifests in `ops/k8s/` are generated from it for operators
-who don't run Helm.
+The reference Helm chart is to be the source of truth, with the plain
+manifests generated from it for operators who don't run Helm.
 
 **TLS terminates in front of the service.** The service itself speaks plain
 HTTP and does not check how a request reached it. On BYOC (§15.8) clients
@@ -4764,10 +4720,15 @@ headers.
 | **Heavy NL workload** | 4 vCPU | 4 GiB | 3+ | NL pipeline dominates; LLM I/O is the bottleneck |
 
 These figures are derived from the §9.4 budgets at p95 with 30% headroom.
-The `ops/sizing-calculator.py` script computes a recommended profile from
-operator-supplied target RPS / session count / NL fraction.
+They are estimates: no load test backs them yet, and the session counts need
+`MAX_SESSIONS` raised from its default of 100 (Appendix A.3).
 
 ### 15.3 Process model
+
+**As built**, the service is one Uvicorn process with Uvicorn's own shutdown and
+keep-alive behaviour, and one `python-arango` client per session. **Not built:**
+the settings below (`WORKER_COUNT`, `GRACEFUL_TIMEOUT`, `KEEPALIVE`,
+`ARANGO_POOL_SIZE`; Appendix A) and failing readiness on SIGTERM. The design:
 
 * **HTTP server**: Uvicorn (ASGI). Default `WORKER_COUNT=1` per replica;
   K8s scales out via replicas, not workers, so each replica has a single
@@ -4786,7 +4747,7 @@ operator-supplied target RPS / session count / NL fraction.
 Sessions are **in-process**; the `/connect` → `session_id` binding lives
 in a per-replica dict. K8s `Service` MUST use one of:
 
-1. **`sessionAffinity: ClientIP`** (default in `ops/k8s/service.yaml`) —
+1. **`sessionAffinity: ClientIP`** (the default for the reference manifest) —
    simple; works for all clients including Protégé, Microsoft Ontology
    Playground (file-based, but issues `/mapping/*` RPCs), AOE.
 2. **Cookie-based affinity at an ingress controller** (NGINX, Istio) —
@@ -4799,25 +4760,24 @@ The Redis-backed session store is a v2 roadmap item (§14).
 
 | Data | Where | Sizing |
 | --- | --- | --- |
-| **Schema cache (L1, in-process)** | RAM | ≤ 50 MiB per active mapping; ≤ 256 MiB cap (`SCHEMA_L1_CACHE_MAX_BYTES`) |
+| **Schema cache (L1, in-process)** | RAM | ≤ 50 MiB per active mapping. No size cap; entries expire by TTL (§6.3.3) |
 | **Schema cache (L2, ArangoDB)** | The analyzed database itself, collection `arango_sparql_schema_cache` (not system-prefixed — §6.3.3) | One document per database (the latest analysis, OWL included), overwritten in place — no eviction needed |
-| **NL prompt-prefix cache** | RAM | ≤ 100 KiB per cached prefix; ≤ 64 MiB cap |
+| **Mined examples** (only where `mine-examples` has run, §7.7) | The analyzed database, collection `arango_sparql_examples` | One document per verified example: the question, the SPARQL and the saved AQL |
 | **Logs** | stdout (operator-collected) | ~ 2 KiB / request avg; size your log aggregator accordingly |
 | **Metrics scrape** | Prometheus (operator-managed) | < 200 series per replica (mostly histogram buckets) |
 
 ### 15.6 Operational runbook
 
-The repo ships `ops/runbook.md` with one play per page; the canonical
-plays:
+The canonical plays (**not built:** a runbook file with one play per page):
 
 | Symptom | First diagnostic | Likely root causes | Remediation |
 | --- | --- | --- | --- |
 | `SparqlSlowTranslate` fires | `arango_sparql_schema_acquisitions_total{outcome="miss"}` rate | Mapping cache invalidation storm (DDL on tenant DB); analyzer slow | Pin analyzer version; warm cache via `/schema/force-reacquire`; investigate analyzer-side index |
-| `SparqlSchemaAcquisitionFailures` fires | `/health/ready` body's `analyzer.status` | Analyzer down; analyzer version mismatch | Roll analyzer; if mismatch, see §12.1 lockstep policy |
-| `/sparql` 5xx for one tenant only | Logs filtered to that tenant | Mapping bundle for that tenant has unsupported physical shape | Inspect `/mapping/export-owl?tenant=…`; raise `W_SCHEMA_*` to user |
+| `SparqlSchemaAcquisitionFailures` fires | The logs and `/schema/status`; `/health` reports `analyzer_version` | Analyzer failing; analyzer version mismatch | Fix or redeploy (the analyzer runs in process); if mismatch, see §12.1 lockstep policy |
+| `/sparql` 5xx for one tenant only | Logs filtered to that tenant | Mapping bundle for that tenant has unsupported physical shape | Inspect the mapping (`GET /schema/owl` on a session for that database); raise `W_SCHEMA_*` to user |
 | LLM cost spike | `arango_sparql_llm_cost_usd_total` per (provider, model) | Repair-loop blowup; tenant abuse | Per-tenant rate-limit. The repair budget is per request (`max_repairs`, at most 5, §7.3); set `NL2SPARQL_MAX_REPAIRS_CAP` to lower it for every request (responses then carry `W_NL_REPAIRS_CAPPED`) |
 | OOM kill | RSS trend per replica | `EXECUTE_RESULT_TRUNCATE_ROWS` raised far above its default and a tenant is shipping huge `CONSTRUCT` payloads | Lower `EXECUTE_RESULT_TRUNCATE_ROWS` (it cannot be switched off); raise replica memory |
-| Readiness flapping | `/health/ready` body | ArangoDB pool exhaustion | Raise `ARANGO_POOL_SIZE`; check ArangoDB cluster health |
+| Readiness flapping | `/health/ready` body | ArangoDB slow or unreachable: the probe is one request with a 2 s limit | Check ArangoDB cluster health and the network path to it |
 | Translate succeeds but execute returns 0 rows | `/explain` response | Mapping selected wrong collection (heuristic fallback); shard-key mismatch | Check `W_SCHEMA_DEFAULT_COLLECTION`; force analyzer-backed mapping |
 
 The runbook is part of the v1.0 acceptance set — every alert in §9.7
@@ -4826,18 +4786,18 @@ MUST have a corresponding play.
 ### 15.7 Backup, DR, and migration
 
 * **Service state**: stateless modulo the schema-cache L2 collection
-  (`arango_sparql_schema_cache`, one document per database). Loss is
-  non-fatal — the next request re-analyzes in the background. Operators may
-  exclude it from backup.
+  (`arango_sparql_schema_cache`, one document per database) and the mined
+  examples (`arango_sparql_examples`, where mining has run). Loss is
+  non-fatal — the next request re-analyzes in the background, and examples can
+  be mined again. Operators may exclude both from backup.
 * **Tenant data**: not owned by this service; backed up by ArangoDB's
   own DR (Hot Backup, `arangodump`).
-* **Configuration**: `.env` and Helm values are the only persisted
-  config; version-control them. The repo's `ops/example-values.yaml` is
-  an opinionated starting point.
+* **Configuration**: environment variables (Appendix A) are the only
+  persisted config. Version-control them, without the secrets.
 * **Cross-region failover**: out of scope; defer to ArangoDB DC2DC.
-* **Schema-cache rebuild after region failover**: first request per
-  `(tenant, fingerprint)` will pay the full §9.4 cold-acquisition cost.
-  Operators may pre-warm via `ops/warm-cache.py`.
+* **Schema-cache rebuild after region failover**: the first
+  request per database starts a background analysis (§6.3.5). Operators may
+  pre-warm with `POST /schema/force-reacquire`.
 
 ### 15.8 BYOC deployment (ArangoDB Container Manager)
 
@@ -4849,15 +4809,15 @@ Manager alongside a customer's cluster. Operator procedure:
 [`arango-byoc-deploy`](https://github.com/ArthurKeen/arango-byoc-deploy) tool
 (pre-flight, upload, swap, verify), configured in `[tool.arango-byoc]` in
 `pyproject.toml` and pinned in the `deploy` dependency group. `arango-cypher-py`
-uses the same tool under an equivalent contract (its PRD §13); it differs in
-baking the mount prefix into the bundle when the bundle is built.
+uses the same tool under an equivalent contract (its PRD §13).
 
 * **Bundle.** The service MUST ship as a flat `.tar.gz`, not an image, with
   `entrypoint` at the archive root. Line 1 of `entrypoint` MUST begin with
   the literal token `entrypoint`: the platform runs
   `python /project/<first word of that file>`, so a shebang or docstring
-  there breaks boot. The build MUST leave `.env` out of the bundle unless an
-  operator opts in explicitly (`PACKAGE_INCLUDE_ENV=1`), because a local
+  there breaks boot. The build MUST leave the operator's local `.env` out of the
+  bundle (it bakes one of its own, with `ARANGO_SPARQL_LOG_JSON` and `ROOT_PATH`
+  and no secrets) unless an operator opts in explicitly (`PACKAGE_INCLUDE_ENV=1`), because a local
   `.env` typically holds API keys and database passwords. That opt-in MUST
   copy only settings the service reads (Appendix A), MUST copy all of them
   but the exceptions `tests/test_byoc_package.py` names with their reasons,
@@ -4887,9 +4847,8 @@ baking the mount prefix into the bundle when the bundle is built.
   the service.
 * **Root.** With the UI bundled, the service MUST answer `GET` at its bare
   mount root, because that is where the platform's app launcher opens it.
-* **Verification.** After a deploy, verification polls the mount root (or
-  `<mount>/health` for a bare-API deploy) until it returns 200, then MUST fail
-  closed unless each of these checks passes:
+* **Verification.** After a deploy, verification polls `<mount>/health` until
+  it returns 200, then MUST fail closed unless each of these checks passes:
   * With a UI, the mount root returns 200, and every asset the page
     references loads from under the mount.
   * `openapi.json` reports the expected release: on `update`, the release
@@ -4899,8 +4858,8 @@ baking the mount prefix into the bundle when the bundle is built.
   * `/health` returns 200.
 
   Pre-flight refuses a bundle whose `entrypoint` does not start with the
-  literal token. Verification does *not* yet check that `ROOT_PATH` is set;
-  that is tracked as a drift alert.
+  literal token, and one whose baked `ROOT_PATH` is missing or is not the
+  prefix the deploy will mount at.
 * **Platform login (no dialog).** Behind the platform gateway the Workbench
   MUST open its session from the signed-in platform user, not a credentials
   form. The gateway forwards that user's platform JWT as `Authorization:
@@ -4962,8 +4921,8 @@ The service follows **SemVer 2.0.0**:
 * **PATCH** bump → bugfixes, internal refactors, doc-only changes.
 
 The `arango_sparql.__version__` constant, the `arango_sparql_build_info`
-metric, the `/health/*` body, and the `Server` HTTP response header all
-carry the same version string.
+metric, the `/health` and `/health/ready` bodies and `info.version` in
+`/openapi.json` all carry the same version string.
 
 ### 16.2 RPC API stability
 
@@ -4975,38 +4934,35 @@ Stability tiers per route group:
 | `/translate`, `/execute`, `/validate`, `/connect`, `/disconnect`, `/health/*` | **Stable** | No breaking changes within v1.x. Field additions only. |
 | `/sparql` (W3C protocol) | **Stable** | W3C spec is the contract; we add formats but never break existing ones. |
 | `/schema/*`, `/mapping/*` | **Stable** | Same; the OWL contract in §6.2 is the on-the-wire contract. |
-| `/nl-*` | **Beta** | Response field shape may change in MINOR versions until v1.2. Document it in `CHANGELOG.md` per release. |
+| `/nl-*` | **Beta** | Response field shape may change in MINOR versions until v1.2. Documented in the release notes. |
 | `/explain`, `/profile` | **Beta** | Response shape passes through ArangoDB's own format; that pass-through is stable, but additional fields we layer on top may change. |
 | `/connect/defaults` | **Internal** | UI-facing; not a stability commitment. |
 
 Beta routes are still SemVer-respected (i.e., we never break them in a
 PATCH) but reserve the right to evolve in MINOR releases with a
-deprecation note in `CHANGELOG.md` two MINOR versions ahead.
+deprecation note in the release notes two MINOR versions ahead.
 
 ### 16.3 Deprecation policy
 
 Deprecated routes / fields / env vars:
 
-1. Are marked in `CHANGELOG.md` under a `Deprecated` heading the release
-   they enter deprecation.
+1. Are marked in the GitHub release notes under a `Deprecated` heading the
+   release they enter deprecation.
 2. Continue to work for **two MINOR versions** before removal in the
    next MAJOR.
-3. Emit a `Deprecation` HTTP response header (RFC 9745) per request
+3. **Not built:** emit a `Deprecation` HTTP response header (RFC 9745) per request
    touching the deprecated surface.
-4. Increment a `arango_sparql_deprecated_calls_total{surface="..."}`
+4. **Not built:** increment a `arango_sparql_deprecated_calls_total{surface="..."}`
    counter so operators can quantify migration progress.
 
 ### 16.4 Schema-cache forward/backward compatibility
 
-The L2 cache record (§15.5) carries a `_schema_version` integer field.
-At startup, the service reads any existing cache; records whose
-`_schema_version` does not match the current code are **silently
-discarded** (re-acquired on next request) — never read with risky
-coercion. Operators may pre-evict a stale cache via:
-
-```bash
-arango-sparql-py admin clear-cache --tenant=<id>   # safe; non-destructive
-```
+The L2 cache record (§15.5) carries a `schema_version` integer field.
+The service reads the record on the first request that needs it; one whose
+`schema_version` does not match the current code is **treated as a miss**
+(re-acquired in the background) — never read with risky
+coercion. Operators may drop a stale cache with
+`POST /schema/invalidate-cache`.
 
 This ensures upgrade from v1.x → v1.y is always zero-downtime.
 
@@ -5017,13 +4973,13 @@ The supported upgrade path is **rolling restart** (the default for K8s
 
 1. Operator publishes new image / Helm release.
 2. K8s rolls one replica at a time:
-   * New pod comes up, `/health/startup` passes after first
-     `schema/introspect` warms.
+   * New pod comes up. (**Not built:** a startup probe that waits for the
+     first schema analysis, §9.6.)
    * `/health/ready` passes; ingress shifts traffic.
    * Old pod's `/health/ready` flips to failing; drains; exits within
-     `GRACEFUL_TIMEOUT`.
+     `GRACEFUL_TIMEOUT` (**not built**, §15.3).
 3. Existing sessions on rolled-out replicas are lost (clients receive
-   `E_SESSION_GONE` and re-`/connect`). UI handles this transparently;
+   401 and re-`/connect`). UI handles this transparently;
    3rd-party clients (Protégé, AOE) MUST re-connect.
 
 Downgrade is supported within MINOR versions only (e.g., v1.2.3 → v1.2.0
@@ -5034,8 +4990,9 @@ is OK; v1.2.0 → v1.1.0 is **not** supported and may discard cache).
 See §12.1 — the analyzer pin is a hard dependency. Upgrade order:
 
 1. Bump `arangodb-schema-analyzer` in our `pyproject.toml`.
-2. Run `tests/integration/test_analyzer_contract.py` against the new
-   pin; CI must be green.
+2. Run `tests/test_analyzer_band_parity.py`, `tests/test_service_startup_guard.py`
+   and `tests/integration/test_schema_live.py` against the new pin; CI must be
+   green.
 3. Cut a MINOR release of `arango-sparql-py`.
 4. Operators upgrade `arango-sparql-py` (the new pin comes in
    transitively); no separate analyzer upgrade is needed (it's a Python
@@ -5045,12 +5002,12 @@ See §12.1 — the analyzer pin is a hard dependency. Upgrade order:
 
 | Component | v1.0 supported range | Notes |
 | --- | --- | --- |
-| **ArangoDB** | 3.11 LTS, 3.12 (default), 3.13 (when GA) | CI matrix includes 3.11 and 3.12 |
+| **ArangoDB** | 3.11 LTS, 3.12 (default), 3.13 (when GA) | CI runs 3.12 only; 3.11 is not tested |
 | **ArangoDB, vector search** (§6.9.4) | Tested on 3.12.12, started with `--vector-index` | Without the flag the server has no `APPROX_NEAR_*` functions. The patch version is pinned in the tests because the rules for using a vector index changed within 3.12 |
-| **Python** | 3.11, 3.12 (default), 3.13 | CI matrix on all three |
-| **Node.js** (UI build only) | 20 LTS, 22 LTS | UI build artefact is what ships |
+| **Python** | 3.11, 3.12 (default), 3.13 | CI runs 3.11 and 3.12; 3.13 is not tested |
+| **Node.js** (UI build only) | 20.19+, 22.12+ | What Vite 8 needs; CI builds on 22. The UI build artefact is what ships |
 | **`arangodb-schema-analyzer`** | Declared in `pyproject.toml` | Band invariant in §12.1 — must stay aligned with `arango-cypher-py` |
-| **`rdflib`** | `>=7.0,<8.0` | |
+| **`rdflib`** | `>=7.0` | No ceiling is declared |
 | **`pyoxigraph`** | `>=0.3.22,<0.5.14` (test-only, `dev` extra) | 0.5.14 leaves `duration + dateTime` unbound (no such case in its evaluator), so it answers nothing where ArangoDB is right; the ceiling rises when a release evaluates it (#286). CI installs with pip, not from `uv.lock`, so the ceiling is what pins it |
 
 When dropping a component version, MAJOR bump applies.
@@ -5070,9 +5027,9 @@ log-redaction, metric-labelling, and retention rules below.
 
 | Class | Examples | Persistence | Notes |
 | --- | --- | --- | --- |
-| **A. Tenant query content** | SPARQL request bodies, NL prompts, AQL produced, query results | None (request-scoped) | Never written to disk by this service; only sizes (`sparql_len`, `aql_len`, `rows`) are logged |
+| **A. Tenant query content** | SPARQL request bodies, NL prompts, AQL produced, query results | None (request-scoped), with two exceptions: §17.3 | Never written to disk by this service; only sizes (`sparql_len`, `aql_len`, `rows`) are logged |
 | **B. Tenant identifiers** | Tenant IDs, ArangoDB DB names, OWL graph IRIs that name tenants | None | Per-request log inclusion is governed by §17.2 below |
-| **C. Authentication material** | Bearer tokens, JWT payloads, ArangoDB passwords from `/connect` | None (sessions hold opaque session-IDs only, not raw passwords) | Never logged; redacted by `_sanitize_error` |
+| **C. Authentication material** | Bearer tokens, JWT payloads, ArangoDB passwords from `/connect` | None. In memory only: a session holds its authenticated ArangoDB client, and a platform session the forwarded JWT, until it ends | Never logged; redacted by `_sanitize_error` |
 | **D. Schema metadata** | `MappingBundle` payloads, OWL turtle, schema fingerprints | L1 (in-process) + L2 (collection `arango_sparql_schema_cache` inside the analyzed database) | Per-database; the stored copy never leaves the database it describes |
 | **E. NL pipeline byproducts** | LLM prompts, completions, repair attempts | Optionally cached prompt-prefix; never logged in full | `prompt_tokens` / `completion_tokens` / `cost_usd` are metrics-only |
 
@@ -5099,7 +5056,7 @@ Default-OFF for both metrics and logs. Operators opt in **per surface**:
     label cardinality persists through that window. When on, at most 100
     distinct (client-supplied) values are labelled; the rest are `other`.
   * No session-level metric labels at any opt-in (cardinality risk).
-* **OpenTelemetry spans (§9.5)**:
+* **Not built:** OpenTelemetry spans (§9.5). When they are:
   * `tenant` attribute — controlled by `OTEL_INCLUDE_TENANT` (default
     `false`).
   * `session_id` attribute — same hashed shape as logs, default `true`.
@@ -5109,9 +5066,18 @@ Default-OFF for both metrics and logs. Operators opt in **per surface**:
 The service **never** persists raw SPARQL bodies, AQL bodies, NL prompts,
 LLM completions, or query results — neither to its own state nor to
 operator-visible logs. This is a hard architectural constraint, not a
-config knob:
+config knob. Two features store a question and its queries by design,
+each only where an operator turns it on:
 
-* `_sanitize_error` strips them from error messages.
+* **Under a governance control plane** (§8.7), every question that runs is
+  recorded in the control plane, with its words and its SPARQL
+  (`service/recording.py`).
+* **`mine-examples`** (§7.7) stores verified examples (question, SPARQL, saved
+  AQL) in the database they were mined from.
+
+How the constraint is held:
+
+* `_sanitize_error` keeps credentials out of error messages.
 * The endpoint timing log (§9.1) emits sizes (`sparql_len`, `aql_len`,
   `rows`), not bodies.
 * The metric vocabulary (§9.5) has no body-content metrics.
@@ -5146,8 +5112,20 @@ provider (OpenAI / Anthropic / OpenRouter). The data sent:
 * The user's natural-language prompt verbatim.
 * The conceptual schema for the active tenant (class names, property
   names, cardinality hints).
+* On a repair, the query the model wrote and the sanitised error.
 * **NEVER**: tenant data, query results, JWTs, ArangoDB credentials,
   raw OWL turtle (only the conceptual half of the `MappingBundle`).
+
+**As built, the last item is not met.** The prompt holds the ontology Turtle as
+supplied, with its `phys:` annotations: collection names, mapping styles, type
+and tenant field names (`nl2sparql/prompt.py`; §7.2). The rest of the list
+holds. **Not built:** stripping the `phys:` terms before the call. `/nl-samples`
+already sends class and relationship names only.
+
+Two more paths reach an LLM provider, neither through the `/nl-*` routes and
+both off unless an operator starts them: the schema analyzer, when
+`SCHEMA_ANALYZER_PROVIDER` is set (§6.3.2), and the `mine-examples` command,
+which sends saved AQL queries (§7.7).
 
 **One opt-in library exception: property values (§7.3.1).** A library
 caller that passes `ValueCheck` from `arango_sparql/nl2sparql/values.py`
@@ -5178,20 +5156,23 @@ provider.** It is not built yet (WP-EXT-EMBED, WP-EXT-PRIVACY). When it is:
 
 Operator obligations when enabling NL:
 * Choose a provider whose data-handling policy matches the operator's
-  jurisdiction (provider names + URLs to their DPAs ship in
-  `docs/howto/nl-providers.md`).
-* If the operator must keep all data in-tenancy, set
-  `NL2SPARQL_ENABLED=false`. The `/nl-*` endpoints then return 503
-  `E_NL_DISABLED`.
+  jurisdiction. (**Not built:** a page listing the providers and their DPAs.)
+* If the operator must keep all data in-tenancy, configure **no provider key**
+  (`NL2SPARQL_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`,
+  `OPENROUTER_API_KEY`) and leave `SCHEMA_ANALYZER_PROVIDER` unset.
+  `/nl-translate`, `/nl-explain` and `/nl-execute` then return 503
+  `E_NL_PROVIDER_UNAVAILABLE`, and `/nl-samples` uses its templates.
+  **Not built:** the `NL2SPARQL_ENABLED` switch. Setting it does nothing.
 
 The repo will ship a self-hosted-LLM connector recipe (Ollama, vLLM) in
 v1.1 to give operators a fully in-tenancy NL option.
 
 ### 17.5 Retention & deletion
 
-* **Service state**: stateless modulo the L2 schema cache (§15.5).
-* **L2 schema cache** is per-tenant — when the tenant DB is deleted
-  (operator action), the cache disappears with it.
+* **Service state**: stateless modulo the L2 schema cache and the mined
+  examples (§15.5).
+* **Both are stored in the database they describe** — when that database is
+  deleted (operator action), they disappear with it.
 * **Logs**: retention is operator-owned (the service writes to stdout).
   Operators are encouraged to set their log aggregator's retention per
   their compliance regime (typically 30–90 days; longer if SOX / HIPAA
@@ -5213,16 +5194,17 @@ SOC 2, FedRAMP, …). Concrete commitments:
   tenant IDs, which the operator controls).
 * No telemetry is emitted to project maintainers (no anonymous usage
   pings; the service makes zero outbound calls except (a) ArangoDB,
-  (b) the configured LLM provider when NL is enabled, (c) the
-  operator-configured OTel collector when tracing is enabled).
+  (b) a configured LLM provider (§17.4), (c) on the Arango Platform, the
+  integration sidecar (§15.8), and (d) the control plane, when it runs
+  under one (§8.7)).
 * Encryption-at-rest is delegated to the underlying ArangoDB deployment
   (Hot Backup honours encrypted-at-rest config).
 * Encryption-in-transit is operator-responsibility (TLS termination at
   ingress per §15.1).
-* The repo's SBOM is generated by CI on every release tag (CycloneDX
-  format under `release/sbom-<version>.json`).
+* **Not built:** an SBOM generated by CI on every release tag (CycloneDX
+  format).
 
-A compliance-mapping document (`docs/compliance/`) maps each commitment
+**Not built:** a compliance-mapping document (`docs/compliance/`) that maps each commitment
 above to the relevant SOC 2 trust-service-criteria controls, GDPR
 articles, and HIPAA Security Rule §164.312 implementation
 specifications. It is a v1.0 deliverable.
@@ -5238,58 +5220,58 @@ Terms are alphabetised; reference the section where each first appears.
 | **AOE** | Short for [`arango-ontoextract`](https://github.com/ArthurKeen/arango-ontoextract) — the LLM-driven OWL extraction and curation platform. AOE is downstream of `arango-sparql-py` (it consumes our SPARQL endpoint as the answer to its PRD's open question Q7). See §12.2. |
 | **AQL** | ArangoDB Query Language — the canonical query language for ArangoDB |
 | **`arango-cypher-py`** | The sister project — Cypher → AQL transpiler. Shares the `MappingBundle` shape, the schema fixture corpus, and the workbench architecture with this project. |
-| **`arango-query-core`** | (Planned, v1.x) shared Python package factoring out the resolver, schema cache, fingerprint policy, and analyzer integration that `arango-cypher-py` and `arango-sparql-py` currently each carry. |
+| **`arango-query-core`** | The Python package `arango-cypher-py` and `arango-sparql-py` share: the NL engine and the conceptual mapping model. The resolver, schema cache, fingerprint policy and analyzer integration are still carried by each (§12.3). |
 | **AgenticSchemaAnalyzer** | The class in `arangodb-schema-analyzer` (PyPI) that introspects an ArangoDB database and emits a `MappingBundle`. The repo is now `arango-schema-analyzer` (<https://github.com/ArthurKeen/arango-schema-analyzer>); `arango-schema-mapper` and `arango-schema-extractor` are retired names for the same project. |
 | **ArangoRDF PGT** | The Property Graph Translation that AOE uses to store OWL ontologies in ArangoDB (one collection per OWL class, one edge collection per object property). Different from this project's RPT physical model — but a `MappingBundle` describing an AOE-stored ontology will use `style "COLLECTION"` / `"DEDICATED_COLLECTION"`, which is exactly what our resolver already understands. |
-| **axe-core** | [Open-source accessibility-testing engine](https://github.com/dequelabs/axe-core) by Deque Systems. Drives the §10.10 a11y assertions in `tests/playwright/a11y_*.spec.ts`. |
+| **axe-core** | [Open-source accessibility-testing engine](https://github.com/dequelabs/axe-core) by Deque Systems. Planned for the §10.10 a11y checks; not in use yet. |
 | **CodeMirror 6** | Editor framework used in the workbench; pinned at `^6.0.2` with the same family of `@codemirror/*` packages as the sister project. |
 | **`ConceptualGraph`** | UI component (`ui/src/components/ConceptualGraph.tsx`) that draws the result graph from the ontology: colour and shape come from each class's place in the class tree. The second renderer on the Graph tab; Cytoscape stays the default. Vendored from [conceptual-graph-visualizer](https://github.com/arango-solutions-org/conceptual-graph-visualizer). |
-| **CORS** | Cross-Origin Resource Sharing — the browser security mechanism that gates which origins may call the service from JS. v1.0 exposes `CORS_ALLOWED_ORIGINS`, `CORS_ALLOWED_HEADERS`, `CORS_EXPOSE_HEADERS` (Appendix A.8). |
-| **CycloneDX** | An [OWASP standard](https://cyclonedx.org/) for Software Bill of Materials documents. v1.0 emits a CycloneDX-format SBOM per release tag (§17.6). |
+| **CORS** | Cross-Origin Resource Sharing — the browser security mechanism that gates which origins may call the service from JS. Set by `CORS_ALLOWED_ORIGINS` and `ARANGO_SPARQL_CORS_CREDENTIALS` (Appendix A.8). |
+| **CycloneDX** | An [OWASP standard](https://cyclonedx.org/) for Software Bill of Materials documents. Planned: one per release tag (§17.6). |
 | **`CytoscapeGraph`** | UI component (`ui/src/components/CytoscapeGraph.tsx`) that renders SELECT result rows as an interactive graph; the default renderer on the Graph tab. SPARQL build adds a literal-collapse toggle for literal-rich result sets. |
 | **DAWG** | Data Access Working Group — the W3C group whose SPARQL 1.1 evaluation test suite is the conformance ground-truth |
 | **`fingerprint_physical_shape`** | Cheap structural fingerprint (collections + index digests) — invalidates the mapping cache when topology changes |
 | **`fingerprint_physical_counts`** | Shape fingerprint extended with per-collection `count()` — distinguishes "same schema, different volume" from "schema unchanged" |
 | **GDPR Art. 17** | EU [General Data Protection Regulation Article 17](https://gdpr-info.eu/art-17-gdpr/) — the "right to erasure" / "right to be forgotten". §17.5 documents how operators satisfy it: delete tenant DB → cascading L2-cache + log purge. |
 | **GeoSPARQL** | The OGC standard for geospatial data in SPARQL. Its filter functions (`geof:`) are how a query here asks about distance and containment (§6.9.2). |
-| **Helm chart** | Package format for Kubernetes deployments. v1.0 ships `ops/helm/arango-sparql-py/` as the source-of-truth for production deployments (§15.1); raw `ops/k8s/*.yaml` manifests are generated from it. |
-| **HIPAA Security Rule §164.312** | US healthcare-data security regulation. v1.0 ships a compliance-mapping document (§17.6) tying our concrete commitments to its implementation specifications. |
+| **Helm chart** | Package format for Kubernetes deployments. Planned as the source of truth for Kubernetes deployments (§15.1); not built yet. |
+| **HIPAA Security Rule §164.312** | US healthcare-data security regulation. A compliance-mapping document is planned (§17.6), tying our concrete commitments to its implementation specifications. |
 | **Hybrid schema** | An ArangoDB schema that uses two or more of the physical models (`COLLECTION` / `LABEL` / `RPT` / `DOCUMENT`) at the same time. *Not* a fifth model — just the case where the bundle's `physicalMapping.entities[*].style` values are mixed. |
-| **JWT** | JSON Web Token (RFC 7519). The auth-bearer format AOE forwards into the SPARQL service when the deployment uses upstream-issued tokens (§12.2 row 4); we never validate signatures, only forward (§8.6 T2). |
-| **K8s probes** (liveness / readiness / startup) | Three orthogonal Kubernetes-style health checks (§9.6). Liveness restarts a stuck pod; readiness gates ingress traffic; startup gates the readiness check during long warm-up windows. |
+| **JWT** | JSON Web Token (RFC 7519). The auth-bearer format AOE forwards into the SPARQL service when the deployment uses upstream-issued tokens (§12.2 row 4); for these and for platform sessions we never validate signatures, only forward (§8.6 T2). A control plane's context token is different: its signature is verified on every request (§8.7). |
+| **K8s probes** (liveness / readiness / startup) | Kubernetes-style health checks; the service has the first two (§9.6). Liveness restarts a stuck pod; readiness gates ingress traffic; startup gates the readiness check during long warm-up windows. |
 | **LDBC SNB** | The Linked Data Benchmark Council's Social Network Benchmark. Its Interactive v1 workload has a SPARQL reference implementation and a Turtle data set. We use it as a validation and performance corpus (§13.6), not as an audited benchmark. |
-| **Lighthouse CI** | [Google's automated web-performance testing tool](https://github.com/GoogleChrome/lighthouse-ci). Drives §10.11 UI performance budget enforcement. |
+| **Lighthouse CI** | [Google's automated web-performance testing tool](https://github.com/GoogleChrome/lighthouse-ci). Planned for the §10.11 budgets; not in use yet. |
 | **LPG** | Labeled Property Graph — physical model where one shared collection holds multiple OWL classes, discriminated by a `typeField`. OWL annotation: `phys:mappingStyle "LABEL"`. |
-| **LRU** | Least-Recently-Used cache eviction policy. Used by the L1 in-process schema cache (§15.5) and by the session table when `MAX_SESSIONS` overflows (§8.1). |
+| **LRU** | Least-Recently-Used cache eviction policy. Used by the session table when `MAX_SESSIONS` overflows (§8.1). |
 | **magic property** | A predicate that runs a search instead of matching stored triples, such as `fn:matchesText` (§6.9.4). Registered by a caller, never built into the library. |
 | **`MappingBundle`** | The wire-format dict returned by both the heuristic detector and the analyzer: `{conceptualSchema, physicalMapping, metadata, owl_turtle?}`. The `arango_sparql.translate.resolver.SchemaResolver` consumes the `physicalMapping` half. |
 | **`mapping_from_wire_dict`** | Spelling normaliser (snake_case ↔ camelCase) shared with the sister project. Single entry-point for parsing analyzer output and OWL-derived mappings. |
 | **Microsoft Fabric IQ** | Microsoft's enterprise data-fabric ontology platform; targets RDF/XML as its OWL serialisation. The Microsoft Ontology Playground is a Microsoft-maintained reference / learning app for Fabric IQ ontologies. |
 | **Microsoft Ontology Playground** | [Static React app](https://github.com/microsoft/Ontology-Playground) for authoring / inspecting / sharing OWL ontologies in the Microsoft Fabric IQ family. Compatibility with `arango-sparql-py` is file-based (RDF/XML round-trip via `/mapping/{import,export}-owl`). See §11.3. |
-| **OpenTelemetry / OTLP** | The CNCF observability framework and its [OTLP wire protocol](https://opentelemetry.io/docs/specs/otlp/). Tracing is opt-in via `OTEL_EXPORTER_OTLP_ENDPOINT` (§9.5, Appendix A.7). |
+| **OpenTelemetry / OTLP** | The CNCF observability framework and its [OTLP wire protocol](https://opentelemetry.io/docs/specs/otlp/). Tracing is not built yet (§9.5, Appendix A.7). |
 | **OWL bomb** | An adversarial OWL/RDF document crafted to cause runaway resource consumption during parse (entity expansion, exponential cardinality). Mitigated at `/mapping/import-owl` via byte and triple caps (§8.6 T7). |
-| **`pass@k`** | NL-evaluation metric: fraction of cases that pass within k LLM attempts (k = 1 → no repair; k > 1 → up to `k - 1` repair attempts). See §7.4. |
+| **`pass@k`** | NL-evaluation metric: fraction of cases that pass within k LLM attempts (k = 1 → no repair; k > 1 → up to `k - 1` repair attempts). Not reported yet; see §7.4. |
 | **PG** | Property Graph — physical model where each OWL class lives in its own ArangoDB collection. OWL annotation: `phys:mappingStyle "COLLECTION"`. |
 | **`p50` / `p95` / `p99`** | Latency percentiles: the 50th, 95th, and 99th percentile of a distribution. The §9.4 SLO table uses p95 as its primary threshold. |
 | **Prometheus** | The de-facto open-source metrics scrape protocol and time-series database. v1.0 emits Prometheus-format metrics on a separate port (§9.5). |
 | **prompt injection** | An attack class where adversarial natural-language input steers an LLM toward unintended output. v1.0 mitigation: the NL pipeline emits SPARQL (not AQL) which is then parsed and translated through the same algebra walker as user-typed SPARQL (§8.6 T9). |
-| **Property-based test** | A test that generates many random inputs from a property declaration (typically via the [Hypothesis](https://hypothesis.readthedocs.io/) library on the Python side) and asserts an invariant holds across all of them. Used in `tests/security/` for §8.6 T13 (no AQL injection) and §17.3 (no bodies in logs). |
-| **Protégé** | Stanford's free, JVM-based, desktop OWL editor — the canonical third-party SPARQL Protocol client. Verified-compatible at v1.0; see §11.2. |
+| **Property-based test** | A test that generates many random inputs from a property declaration (typically via the [Hypothesis](https://hypothesis.readthedocs.io/) library on the Python side) and asserts an invariant holds across all of them. Used in `tests/security/` for §8.6 T13 (no AQL injection). |
+| **Protégé** | Stanford's free, JVM-based, desktop OWL editor — the canonical third-party SPARQL Protocol client; see §11.1 and §11.2. |
 | **`pyoxigraph`** | Python bindings for the Rust [Oxigraph](https://github.com/oxigraph/oxigraph) RDF store; used here as the W3C-compliant reference triplestore for cross-validation |
-| **PVC** | Persistent Volume Claim — a Kubernetes-native request for a piece of durable storage. Used to host the analyzer's cache root in production (§15.1 Helm-chart values). |
+| **PVC** | Persistent Volume Claim — a Kubernetes-native request for a piece of durable storage. Planned for the analyzer's cache root on Kubernetes (Appendix A.5). |
 | **RFC 2119** | [IETF best-practice doc](https://www.rfc-editor.org/rfc/rfc2119) defining MUST / MUST NOT / SHOULD / SHOULD NOT / MAY for normative spec language. This PRD's normative sections use those keywords. |
 | **RFC 9110** | [IETF HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110) — the source for §5.2's Accept-header q-value parsing rules. |
-| **RFC 9745** | [IETF Deprecation HTTP Header](https://www.rfc-editor.org/rfc/rfc9745). v1.0 emits this header on every request touching a deprecated surface (§16.3). |
+| **RFC 9745** | [IETF Deprecation HTTP Header](https://www.rfc-editor.org/rfc/rfc9745). To be sent on every request touching a deprecated surface; not built yet (§16.3). |
 | **RPC routes** | The service's native JSON contract (§5.1), distinguished from the W3C SPARQL Protocol endpoint (§5.2) |
 | **RPT** | Resource-style triples / RDF physical layout — a triple-row collection (legacy default name `_triples`) with `subject_uri` / `predicate` / `object_uri` / `object_value` columns. The legacy Foxx `arango-sparql` service's default storage shape. OWL annotation: `phys:mappingStyle "RPT"`. |
-| **SBOM** | Software Bill of Materials — a machine-readable inventory of every dependency in a release artefact. v1.0 emits a CycloneDX-format SBOM per tag (§17.6). |
+| **SBOM** | Software Bill of Materials — a machine-readable inventory of every dependency in a release artefact. Planned, one per release tag (§17.6). |
 | **`SchemaResolver`** | The single module in `arango_sparql.translate.resolver` that reads OWL `phys:*` annotations and dispatches the visitor's read pattern by `style`. |
 | **Schema warning** | A non-fatal advisory emitted by `SchemaResolver` or the schema-detection layer when a resolution succeeds via fallback or the operator should review a low-confidence inference; carries a `W_SCHEMA_*` code |
 | **SemVer 2.0.0** | The [Semantic Versioning 2.0.0 spec](https://semver.org/spec/v2.0.0.html). The service follows MAJOR.MINOR.PATCH semantics with the per-route stability tiers documented in §16.2. |
 | **Service Description** | The W3C-spec'd Turtle document a SPARQL endpoint returns from `GET /sparql` (no query) advertising its capabilities |
 | **`shardFamilies`** | Optional `physicalMapping` block from the analyzer naming the related shards a cross-shard query must broadcast across. The translator emits a `WITH @@coll1, @@coll2, …` clause when present. |
 | **SLO** | Service Level Objective — a quantitative reliability/performance target the service commits to. The §9.4 table defines v1.0 SLOs for translate latency, execute overhead, etc. |
-| **SOC 2** | American Institute of CPAs trust-services-criteria framework for service organisations. v1.0 ships a compliance-mapping document (§17.6) showing which controls our concrete commitments satisfy. |
+| **SOC 2** | American Institute of CPAs trust-services-criteria framework for service organisations. A compliance-mapping document is planned (§17.6), showing which controls our concrete commitments satisfy. |
 | **SSRF** | Server-Side Request Forgery — an attack class where the service is induced to make outbound requests to internal hosts on behalf of an attacker. The `/connect` SSRF guard mitigates this (§8.4, §8.6 T11). |
 | **STRIDE** | Microsoft-coined threat-classification taxonomy: **S**poofing, **T**ampering, **R**epudiation, **I**nformation disclosure, **D**enial of service, **E**levation of privilege. The §8.6 threat model is organised by STRIDE rows. |
 | **`tenantScope`** | Per-entity metadata block from the analyzer naming the tenant discriminator field. The translator inserts `FILTER doc.<tenantField> == @<tenantBind>` for every read of that entity. |
@@ -5297,7 +5279,7 @@ Terms are alphabetised; reference the section where each first appears.
 | **TopBraid Composer** | Commercial OWL editor by TopQuadrant — listed as the parity target for AOE's *own* built-in ontology editor (not as an `arango-sparql-py` direct target). Treated as a best-effort SPARQL client at v1.0; promoted to verified at v1.1. |
 | **WCAG 2.1 AA** | [W3C Web Content Accessibility Guidelines](https://www.w3.org/TR/WCAG21/) version 2.1, conformance level AA. The v1.0 UI accessibility commitment (§10.10). |
 | **WKT** | Well-Known Text, the OGC notation for a geometry (`POINT(13.4 52.5)`). How a constant geometry is written in a query (§6.9.3). |
-| **YASGUI** | Browser-based SPARQL query editor; embeddable JS widget. Verified-compatible at v1.0 (CORS-tuned). |
+| **YASGUI** | Browser-based SPARQL query editor; embeddable JS widget. See §11.1. |
 
 ---
 
@@ -5315,7 +5297,10 @@ workflows.
 
 Conventions: env var names are `SCREAMING_SNAKE_CASE`; precedence is
 *explicit env > `.env` file > built-in default*; booleans accept
-`{1, true, yes, on}` (case-insensitive) and the inverse for false.
+`1`/`true`/`yes` and `0`/`false`/`no` (case-insensitive). Do not write
+`on`/`off`: only `METRICS_*`, `ARANGO_SPARQL_LOG_INCLUDE_TENANT` and
+`ARANGO_SPARQL_PLATFORM_*` read them. **`ARANGO_SPARQL_PUBLIC_MODE=on` leaves
+public mode off.**
 
 ### A.1 Service & process
 
@@ -5334,7 +5319,7 @@ Conventions: env var names are `SCREAMING_SNAKE_CASE`; precedence is
 | `PORT` | `8000` | no | Port of `arango-sparql-py serve` (the Docker image passes `--port 8000`) and of the BYOC `entrypoint`'s uvicorn |
 | `BACKEND_PORT` | `8000` | no | BYOC `entrypoint`: the port when `PORT` is unset |
 | `ROOT_PATH` | empty | set by the platform | ASGI root path when the service is mounted under a prefix (`/_service/uds/_db/<db>/…`); a platform session opens on the mount's database (§15.8) |
-| `ARANGO_SPARQL_UI_DIR` | empty; the BYOC `entrypoint` sets the bundled `ui/dist` | no | Directory holding the built UI's `index.html`, served beside the API. Empty serves the API only; a path without `index.html` is logged as an error |
+| `ARANGO_SPARQL_UI_DIR` | empty; the BYOC `entrypoint` sets the bundled `ui/dist` | no | Directory holding the built UI's `index.html`, served beside the API. Empty serves the API only; a path without `index.html` logs a warning |
 | `ARANGO_SPARQL_SKIP_STARTUP_GUARD` | `false` | no | Skips the import-time check that the analyzer is installed (`SCHEMA_ANALYZER_REQUIRED`, A.5). For tests |
 | `ARANGO_SPARQL_SKIP_INSTALL` | `false` | no | BYOC `entrypoint`: skip installing dependencies at start, for an image that already has them |
 | `UV_BINARY` | empty (found on `PATH`) | no | BYOC `entrypoint`: path to `uv` when `PATH` lacks it |
@@ -5345,9 +5330,9 @@ Conventions: env var names are `SCREAMING_SNAKE_CASE`; precedence is
 | Env var | Default | Required? | Description |
 | --- | --- | --- | --- |
 | `ARANGO_SPARQL_PUBLIC_MODE` | `false` | no | Hosted multi-tenant posture — disables connect defaults, requires explicit `/connect` for every session (see §8.2) |
-| `ARANGO_SPARQL_CONNECT_ALLOWED_HOSTS` | empty | yes when `PUBLIC_MODE=true` | Comma-separated allowlist of ArangoDB hostnames `/connect` may target (SSRF guard, §8.4) |
-| `ARANGO_SPARQL_DEFAULT_TENANT` | `default` | no | Tenant ID stamped on dev sessions when no explicit tenant is supplied |
-| `ARANGO_SPARQL_ALLOW_HEURISTIC` | `true` | no | **Per-request** fallback gate (distinct from the startup gate `SCHEMA_ANALYZER_REQUIRED` in A.5). When `true`, `/schema/introspect` may fall back to the heuristic detector for a single request that the analyzer cannot serve (e.g. transient analyzer error). Forced `false` in `PUBLIC_MODE`. See the four-cell decision table in §6.3.4. |
+| `ARANGO_SPARQL_CONNECT_ALLOWED_HOSTS` | empty | no | Comma-separated hosts that **skip** the `/connect` SSRF guard (§8.4), such as a private ArangoDB in `PUBLIC_MODE`. It does not restrict `/connect` to them |
+| `ARANGO_SPARQL_DEFAULT_TENANT` | empty | no | Tenant ID for a request without an `X-Tenant-Id` header (§6.5.1). Empty: no tenant, so a tenant-scoped class is refused. Not read under a control plane |
+| `ARANGO_SPARQL_ALLOW_HEURISTIC` | `true` | no | Whether the heuristic detector may stand in for an analyzer that is not installed (distinct from the startup gate `SCHEMA_ANALYZER_REQUIRED` in A.5). Forced `false` in `PUBLIC_MODE`. Today only `POST /schema/force-reacquire` obeys it; see §6.3.4. |
 | `MAPPING_IMPORT_MAX_BYTES` | `2000000` (≈ 2 MB) | no | OWL-bomb defence (§8.6 T7): byte ceiling on `/mapping/import-owl` request bodies. Exceeding returns 413. |
 | `MAPPING_IMPORT_MAX_TRIPLES` | `200000` | no | OWL-bomb defence (§8.6 T7): post-parse triple-count ceiling. Exceeding returns 422 `E_OWL_TOO_LARGE`. |
 | `ARANGO_SPARQL_EXPOSE_DEFAULTS_PASSWORD` | `false` | no | `/connect/defaults` returns the `.env` password too (a single-user dev convenience). That endpoint is 404 in `PUBLIC_MODE` |
@@ -5362,10 +5347,10 @@ Conventions: env var names are `SCREAMING_SNAKE_CASE`; precedence is
 | Env var | Default | Required? | Description |
 | --- | --- | --- | --- |
 | `SESSION_TTL_SECONDS` | `1800` | no | Idle TTL before session eviction |
-| `MAX_SESSIONS` | `100` | no | Per-replica session cap; oldest evicted on overflow |
-| `COMPUTE_RATE_LIMIT_PER_MINUTE` | `100` | no | Per-client (keyed by the live session, else the client address; under a control plane by user and project; §8.3 as built) ceiling on `/translate` + `/execute*` + `/explain` + `/profile` + `/sparql` (§8.3 tier 2) |
+| `MAX_SESSIONS` | `100` | no | Per-replica session cap; the least recently used is evicted on overflow |
+| `COMPUTE_RATE_LIMIT_PER_MINUTE` | `100` | no | Per-client (keyed by the live session, else the client address; under a control plane by user and project; §8.3 as built) ceiling on the compute routes (listed in §8.3) |
 | `COMPUTE_RATE_LIMIT_ANON_PER_MINUTE` | `100` | no | **Not implemented:** nothing reads this variable yet. There is no separate pre-session tier: the per-client limit above also covers a caller with no session, keyed by its IP. Pre-session ceiling (keyed by `Authorization` → IP → `"anon"`) on the same endpoints (§8.3 tier 1) |
-| `NL_RATE_LIMIT_PER_MINUTE` | `10` | no | Per-client (keyed by the live session, else the client address; under a control plane by user and project; §8.3 as built) ceiling on `/nl-*` (§8.3 tier 2) |
+| `NL_RATE_LIMIT_PER_MINUTE` | `10` | no | Per-client (keyed by the live session, else the client address; under a control plane by user and project; §8.3 as built) ceiling on `/nl-*` (§8.3) |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | behind a proxy | Read by uvicorn: the proxies (addresses, CIDRs, comma-separated) whose `X-Forwarded-For` is believed as the client address the rate limits count (§8.3 as built). Set it to the proxy or platform gateway in front of the service; `*` lets any client choose that address |
 | `NL_RATE_LIMIT_ANON_PER_MINUTE` | `10` | no | **Not implemented:** nothing reads this variable yet. There is no separate pre-session tier: the per-client limit above also covers a caller with no session, keyed by its IP. Pre-session ceiling on `/nl-*` (§8.3 tier 1) |
 | `SPARQL_PROTOCOL_TIMEOUT_SECONDS` | `30` | no | ArangoDB `max_runtime`, in seconds, for every route that runs a caller's query (`/sparql`, `/execute`, `/execute-aql`, `/profile`, `/nl-execute`); a killed query answers 504 `E_TIMEOUT`. A value that is not a positive number logs a warning and 30 applies (§5.2, §8.6 T8) |
@@ -5383,7 +5368,7 @@ supplies them per `/connect`).
 | `ARANGO_HOST` | `localhost` | no | |
 | `ARANGO_PORT` | `8529` | no | |
 | `ARANGO_PROTOCOL` | `http` | no | With `ARANGO_HOST` and `ARANGO_PORT`, builds the `/connect/defaults` URL when `ARANGO_URL` is unset |
-| `ARANGO_DB` | `_system` | no | Connect-defaults database. When set to a dedicated database (e.g. `sparql-to-aql`), the service **auto-creates it on boot** if missing — see the bootstrap note below. |
+| `ARANGO_DB` | `_system` | no | Connect-defaults database. When set to a dedicated database (e.g. `sparql-to-aql`), `python main.py` **auto-creates it on boot** if missing — see the bootstrap note below. |
 | `ARANGO_USER` | `root` | no | |
 | `ARANGO_PASSWORD` | empty | no | Documented dev-only default; never use in prod |
 | `ARANGO_PASS` | empty | no | Deprecated alias of `ARANGO_PASSWORD`, read only when that is unset; logs a deprecation warning once. Removed at 1.0 |
@@ -5410,14 +5395,16 @@ These are server/operator configuration, never taken from a request:
 
 **Database bootstrap.** ArangoDB never auto-creates a database, so
 pointing `ARANGO_DB` at a fresh database would otherwise fail every
-`/connect` until it is created by hand. On boot (`main.py`), and **only
-outside `PUBLIC_MODE`**, the service runs a best-effort
+`/connect` until it is created by hand. When started with `python main.py`
+(not by `arango-sparql-py serve`, the Docker image or the BYOC `entrypoint`),
+and **only outside `PUBLIC_MODE`**, the service runs a best-effort
 `maybe_bootstrap_configured_database()` that creates `ARANGO_DB` via the
 `_system` catalogue when it is missing (`_system` itself is skipped —
 it always exists). It is *best-effort*: any connection/permission
 failure is logged and swallowed so an ArangoDB outage can never stop
 the translation-only service from starting. Suppressed entirely in
-`PUBLIC_MODE` (public deployments provision databases explicitly) or
+`PUBLIC_MODE` (public deployments provision databases explicitly), under a
+control plane (`CONTROL_PLANE_URL`), or
 when `ARANGO_SPARQL_SKIP_DB_BOOTSTRAP=true`. The same logic is exposed
 out-of-band as `scripts/ensure_database.py` for explicit/demo
 provisioning.
@@ -5432,7 +5419,7 @@ provisioning.
 | `SCHEMA_ANALYZER_TIMEOUT_MS` | `180000` | no | The analyzer's **total** budget (physical scan + LLM call); only matters with `SCHEMA_ANALYZER_PROVIDER` set — the LLM call gets what the scan leaves (floored at 1 s by the analyzer) |
 | `SCHEMA_L1_CACHE_MAX_BYTES` | `268435456` (256 MiB) | no | **Not implemented:** nothing reads this variable yet. In-process mapping cache cap |
 | `SCHEMA_CACHE_MAX_ENTRIES` | `200` | no | **Not implemented:** nothing reads this variable yet. **Not read.** Reserved from an earlier L2 design; the shipped L2 tier holds one document per database (§6.3.3), so there is nothing to cap |
-| `SCHEMA_ANALYZER_REQUIRED` | `true` | no | **Startup** gate (distinct from the per-request fallback gate `ARANGO_SPARQL_ALLOW_HEURISTIC` in A.2). When `true`, the service refuses to boot if `arangodb-schema-analyzer` is not importable. See the four-cell decision table in §6.3.4. |
+| `SCHEMA_ANALYZER_REQUIRED` | `true` | no | **Startup** gate (distinct from `ARANGO_SPARQL_ALLOW_HEURISTIC` in A.2). When `true`, the service refuses to boot if `arangodb-schema-analyzer` is not importable. See the table in §6.3.4. |
 | `SCHEMA_ANALYZER_ALLOWED_HOSTS` | empty | no | **Not implemented:** nothing reads this variable yet. Subset of `CONNECT_ALLOWED_HOSTS` analyzer may also reach (defaults to the same allowlist) |
 | `SCHEMA_ANALYZER_CACHE_ROOT` | `/var/cache/arango-schema-analyzer` | no | **Not implemented:** nothing reads this variable yet. Analyzer-side cache root; mount as PVC in K8s |
 
@@ -5453,7 +5440,7 @@ provisioning.
 | `LLM_HOURLY_BUDGET_USD` | `5.00` | no | The hourly LLM spend, in US dollars, that alert `SparqlLLMCostBudget` allows (§9.7), exported as `arango_sparql_llm_hourly_budget_usd`. Reporting only: no call is refused for it. `0` alerts on any spend; a value that is not an amount uses the default |
 | `OPENAI_API_KEY` | empty | yes when provider=openai | Also used to **infer** OpenAI when no provider is set (§7.6) |
 | `ANTHROPIC_API_KEY` | empty | yes when provider=anthropic | Also used to infer Anthropic when no provider is set (§7.6) |
-| `OPENROUTER_API_KEY` | empty | yes when provider=openrouter | |
+| `OPENROUTER_API_KEY` | empty | yes when provider=openrouter, unless `OPENAI_API_KEY` is set | Also used to infer OpenRouter when no provider is set (§7.6) |
 | `OPENAI_MODEL` / `ANTHROPIC_MODEL` / `OPENROUTER_MODEL` | empty | no | Read only to label NL log lines with a provider and model when `NL2SPARQL_PROVIDER` / `NL2SPARQL_MODEL` are unset (`service/observability.py`). The client does not read them: it calls `NL2SPARQL_MODEL` or the provider default, so a log line can name a model the call did not use |
 | `ARANGO_SPARQL_FEWSHOT_MODE` | `auto` | no | Few-shot retrieval: `auto` (dense when the `[dense]` extra is installed, else BM25), `dense` (fails without the extra), `bm25` |
 | `ARANGO_SPARQL_EXAMPLES_COLLECTION` | `arango_sparql_examples` | no | Collection of verified examples mined from saved queries, kept in the database they were mined from (`query_mining/store.py`) |
@@ -5480,7 +5467,6 @@ execute, schema, rule-based `/nl-samples`) keeps working.
 | `OTEL_SERVICE_NAME` | `arango-sparql-py` | no | **Not implemented:** nothing reads this variable yet. OTel service-name attribute |
 | `OTEL_TRACES_SAMPLER_ARG` | `0.1` | no | **Not implemented:** nothing reads this variable yet. Default 10 % sampling |
 | `OTEL_INCLUDE_TENANT` | `false` | no | **Not implemented:** nothing reads this variable yet. Whether OTel spans carry a `tenant` attribute (§17.2). Off by default — sampling means tenant-identifying spans persist for the trace-store retention window. |
-| `DEBUG_LOG_QUERY_BODIES` | `false` | no | **Not implemented:** nothing reads this variable yet. Local-dev escape hatch (§17.3): when `true`, the endpoint timing log includes the raw SPARQL/AQL/NL bodies. **Boot fails** if this is set together with `ARANGO_SPARQL_PUBLIC_MODE=true`. |
 
 ### A.8 CORS & 3rd-party tool integration
 
@@ -5501,6 +5487,9 @@ execute, schema, rule-based `/nl-samples`) keeps working.
 | `SPARQL_API_TARGET` | `http://localhost:8001` | no | Dev-server (`vite.config.ts`) proxy target for every API path. Override when the backend runs on an alternate port (e.g. `http://localhost:8002` when `:8001` is taken by the sibling Cypher service). |
 
 ### A.10 Test-only & internal
+
+The two switches most people need; the harnesses read more (`tests/ldbc/`,
+`tests/w3c/`).
 
 | Env var | Default | Required? | Description |
 | --- | --- | --- | --- |
@@ -5542,12 +5531,15 @@ ArangoDB does not have a native "named graph per document" notion —
 collections, not to RDF named graphs. So we pick how to encode the graph
 dimension ourselves, and it has to work across all three storage layouts:
 
+(*Corrected 2026-12-26: the LPG and RPT lines had their definitions wrong; §6.1
+has the taxonomy.*)
+
 - **PG (Property Graph)** — one collection per RDF class; subjects are
   documents, attributes are object values.
-- **LPG (Labeled Property Graph)** — PG plus explicit edge collections
-  for object-properties; topology is first-class.
-- **RPT (RDF Predicate Translator)** — one edge/row collection per
-  predicate; triples are first-class documents.
+- **LPG (Labeled Property Graph)** — one shared collection holds several
+  classes, told apart by a type field.
+- **RPT** — one triples collection with subject, predicate and object
+  columns; triples are first-class documents.
 
 #### Decision
 
@@ -5613,8 +5605,12 @@ resolver handled that upstream.
   MINUS) **shipped** 2026-06-02. Problem 1 **Option A** (RPT-native
   cross-subject OPTIONAL) **shipped** 2026-06-02 — golden-pinned and
   pyoxigraph-cross-validated (`tests/cross/test_optional_crosssubject_cross.py`).
-  Problem 1 **Options B/C** remain **deferred to post-v1.0** (travel with
-  the SPARQL-federation slice; see §3.1 slice-priority table).
+  Problem 1 **Options B/C** were **deferred to post-v1.0** (see the §13.5
+  slice-priority table).
+- **Update (2026-12-26):** Options B/C are superseded for a constant predicate:
+  WP-LDBC-OPT lowers a cross-subject OPTIONAL on Document, PG and LPG to a
+  correlated subquery (`translate/optional_subquery.py`, §6.6). Only the
+  variable-predicate form is still refused outside RPT.
 - **Date:** 2026-05-28 (resolutions 2026-06-02) — **Owner:** arango-sparql-py
 - **Related code:** `visitor.py::visit_LeftJoin`,
   `translate/optional_crosssubject.py` (shipped Option A emitter),
@@ -5724,7 +5720,7 @@ remaining `visit_LeftJoin` branches keep raising structured
 **References:** SPARQL 1.1 §18.2.5.2, §17.4.1; W3C DAWG `csv-tsv-res/tsv02`,
 `json-res/jsonres02`, `negation/full-minuend`, `negation/part-minuend`;
 `mapping.py` `EntityStyle`/`RelationshipStyle`; Appendix B.1 (per-document
-`_graph` precedent); §3.1 slice-priority table.
+`_graph` precedent); §13.5 slice-priority table.
 
 ### B.3 ADR-0003 — Legacy Foxx parity retired (Foxx deprecated)
 
@@ -5869,7 +5865,7 @@ the NL pipeline, and what the answers mean.
 
 #### Implementation notes & references
 
-- The plan, its measurements (F1–F17) and work packages:
+- The plan, its measurements (F1–F23) and work packages:
   [`search_extensions_plan.md`](search_extensions_plan.md).
 - Shipped so far: `translate/predicates.py` (the hook and the text handler) and
   `translate/extension_iris.py` (the reserved names).
