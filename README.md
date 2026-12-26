@@ -118,7 +118,8 @@ uv run arango-sparql-py translate \
 > service becomes a project's query tool: the project's signed context is
 > the only credential, a session opens on the project's database with the
 > deployment's own credential, and routes that connect elsewhere or run
-> caller-written AQL are refused. Build the image with
+> caller-written AQL are refused. A project whose database shows several
+> tenants needs a mapping before it can be queried. Build the image with
 > `control-plane.Dockerfile` (it needs the control plane's Python SDK as a
 > named build context). See [PRD §8.7](docs/architecture/PRD.md#87-under-a-governance-control-plane).
 

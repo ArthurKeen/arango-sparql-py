@@ -81,6 +81,7 @@ from ...errors import (
 from ...translate.parser import parse_sparql
 from ...translate.resolver import SchemaResolver
 from .. import control_plane, metrics
+from ..analysed_tenants import rests_on_analysis
 from ..app import _PUBLIC_MODE, app
 from ..execution import execute_capped, materialise, query_timeout_seconds
 from ..models import _MAX_RESULT_DOCS
@@ -106,7 +107,7 @@ from ..security import (
     _translate_errors,
 )
 from ..tenant import resolve_tenant_id
-from .schema import _session_schema
+from .schema import _schema_without_tenants, _session_schema
 
 logger = _log.getLogger("arango_sparql.service.routes.protocol")
 
@@ -456,9 +457,12 @@ def _resolver_for_session(session: _Session) -> SchemaResolver:
     The schema advisories are the translation's (``schema_warnings`` of its
     result, #157): resolving the query's IRIs raises them. A failed acquisition
     raises ``HTTPException`` 503 with ``E_SCHEMA_UNAVAILABLE`` and
-    a ``Retry-After: 30`` header — see PRD §5.2 row 5.
+    a ``Retry-After: 30`` header — see PRD §5.2 row 5. Under a control plane
+    a project with no mapping may be refused instead (PRD §8.7, #335).
     """
 
+    if rests_on_analysis(session):
+        return SchemaResolver.from_mapping_bundle(_schema_without_tenants(session))
     try:
         bundle, _cache_hit, _warming = _session_schema(
             session,

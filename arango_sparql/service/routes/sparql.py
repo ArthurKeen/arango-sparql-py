@@ -22,6 +22,7 @@ from ...errors import SparqlError
 from ...translate.graph_shape import query_patterns, widen_projection
 from ...translate.parser import parse_sparql
 from .. import metrics
+from ..analysed_tenants import rests_on_analysis
 from ..app import app
 from ..execution import TRUNCATED_WARNING, execute_capped, materialise
 from ..mapping import _resolver_from_request
@@ -122,9 +123,17 @@ def _analyzer_bundle_for_session(session: _Session | None) -> Any | None:
     merely because this optional enrichment was unavailable (e.g. the
     analyzer extra is not installed, or the DB is unreachable for schema
     discovery).
+
+    The exception is a control plane whose project has no mapping: there the
+    analysis is what shows that no tenants share the database, so a query
+    waits for it, or is refused (PRD §8.7, #335).
     """
     if session is None:
         return None
+    if rests_on_analysis(session):
+        from .schema import _schema_without_tenants
+
+        return _schema_without_tenants(session)
     try:
         # Lazy import: both route modules register on the same ``app`` at
         # import time; importing at call time avoids any load-order cycle.
