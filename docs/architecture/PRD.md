@@ -3847,7 +3847,11 @@ elsewhere name them in that row's **Asserted by** cell.
   canonical. A comparison with a shifted date compares instants
   (`DATE_TIMESTAMP`, read only after a shape test, so a non-date is null
   without a warning), never strings; so do ORDER BY and MIN / MAX of one,
-  or of a variable BIND bound to one. A literal of another type (a plain
+  or of a variable BIND bound to one, on either side of a UNION, OPTIONAL,
+  MINUS, EXISTS or sub-SELECT (#337;
+  `tests/integration/test_child_scope_live.py`). A UNION variable counts as
+  one only when every arm that binds it binds a shifted date, since another
+  arm's value may be no date. A literal of another type (a plain
   string, a number) is never a shifted date's equal: `!=` holds, every
   other operator is an error. A day the month does not have, or a result
   outside ArangoDB's years 0–9999, is unbound; `24:00:00` is the next day.

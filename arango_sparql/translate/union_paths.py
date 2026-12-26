@@ -280,6 +280,11 @@ def _emit_union_of_arms(
     # anything else does not.
     arm_relationships: dict[str, set[str]] = {}
     not_relationship: set[str] = set()
+    # A variable bound to a shifted date by every arm that binds it is one
+    # outside too (#337). One another arm binds to anything else is not: that
+    # value may be no date, and would then equal nothing.
+    arm_date_shifts: set[str] = set()
+    not_date_shift: set[str] = set()
 
     def emit_arm(driver: Callable[[AlgebraVisitor], None], *, track: bool) -> str:
         cv = _spawn_child(visitor)
@@ -293,6 +298,7 @@ def _emit_union_of_arms(
                     arm_relationships.setdefault(name, set()).update(rels)
                 else:
                     not_relationship.add(name)
+                (arm_date_shifts if name in cv.state.date_shift_vars else not_date_shift).add(name)
         # An arm that only reads an outer document opens no FOR of its own.
         if not cv.builder.has_for_clause():
             cv.builder.open_one_row_scope_first(cv.builder.fresh_alias(prefix="empty"))
@@ -362,6 +368,8 @@ def _emit_union_of_arms(
         if existing is None:
             if var_name in arm_relationships and var_name not in not_relationship:
                 visitor.state.relationship_nodes[var_name] = arm_relationships[var_name]
+            if var_name in arm_date_shifts - not_date_shift:
+                visitor.state.date_shift_vars.add(var_name)
             visitor.state.var_to_expr[var_name] = new_expr
             if var_name in unbound_in_some_arm:
                 visitor.state.maybe_unbound.add(var_name)
@@ -419,30 +427,15 @@ def _spawn_child(visitor: AlgebraVisitor) -> AlgebraVisitor:
     ``_path_1`` would re-use an outer ``_path_1`` and join unrelated
     intermediates (LDBC IC6). Sharing keeps every minted name unique in
     the query and the AQL deterministic. Both come from
-    :meth:`_BindingState.share_query_state`, which every child visitor
-    calls.
+    :meth:`AlgebraVisitor.new_child`, which makes every child visitor.
 
     Counter sharing follows the standard
     :meth:`AqlQueryBuilder.create_child` /
     :meth:`absorb_child` protocol — caller is responsible for
     either absorbing the child or discarding it (probe phase).
     """
-    # Local import to avoid the visitor ↔ union_paths cycle at
-    # module-import time.
-    from .visitor import AlgebraVisitor
-
-    child_builder = visitor.builder.create_child()
-    cv = AlgebraVisitor(
-        builder=child_builder,
-        resolver=visitor.resolver,
-        tenant_id=visitor.tenant_id,
-        base_iri=visitor.base_iri,
-        # Whether a union in the arm or body may keep one row per IRI (#147).
-        query_triples=visitor.query_triples,
-        describe_resources=visitor.describe_resources,
-    )
+    cv = visitor.new_child()
     cv.state.var_to_expr = dict(visitor.state.var_to_expr)
-    visitor.state.share_query_state(cv.state)
     # An outer variable an arm re-projects keeps "can be unbound" (#59).
     cv.state.maybe_unbound = set(visitor.state.maybe_unbound)
     cv.state.graph_scope = list(visitor.state.graph_scope)
@@ -453,7 +446,11 @@ def _spawn_child(visitor: AlgebraVisitor) -> AlgebraVisitor:
     cv.state.hidden_outer = dict(visitor.state.hidden_outer)
     cv.state.hidden_outer_unbound = set(visitor.state.hidden_outer_unbound)
     cv.state.substituted = set(visitor.state.substituted)
-    cv.state.outer_subject_homes = dict(visitor.state.outer_subject_homes)
+    # Shifted dates it sees, or an EXISTS in it does, still compare by instant (#337).
+    cv.state.date_shift_vars = visitor.state.date_shift_vars & (
+        set(cv.state.var_to_expr) | set(cv.state.hidden_outer)
+    )
+    cv.state.outer_subject_homes = visitor._subject_homes()
     # Where the outer documents are, so a GRAPH inside the child can re-read
     # one there (``AlgebraVisitor._reopen_at_home``).
     cv.state.doc_to_class = dict(visitor.state.doc_to_class)
