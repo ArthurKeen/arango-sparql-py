@@ -33,8 +33,8 @@ Files:
 Install the repo plus the `nl` extra (rule 100 — use `uv`, not bare `pip`):
 
 ```bash
-uv sync --extra nl        # pins arango-query-core (git ref), rdflib, rank_bm25
-# or:  pip install -e '.[nl]'
+uv sync --extra dev --extra nl   # pytest and pyoxigraph; arango-query-core, rank_bm25
+# or:  pip install -e '.[dev,nl]'
 ```
 
 ---
@@ -509,7 +509,7 @@ auto-regenerates it (same discipline as §5/§7.9).
   (`test_ci_gate_only_ever_runs_scripted`); every new `scripted-*` config is
   still only reachable by explicit `run("scripted-...")` calls, never from
   the default test path.
-- W3C DAWG `QUERY_EVAL` coverage stays ≥ 96.4%
+- W3C DAWG `QUERY_EVAL` coverage stays at 100% of in-scope cases
   (`tests/w3c/test_coverage_gate.py`) — the transpiler is untouched by this
   phase.
 - No secrets, raw prompts/completions, or full multilingual JSON blobs are
@@ -629,7 +629,7 @@ only aggregate numbers + provenance cross into `baseline.json`.
 
 ### 9.5 Non-regression (unchanged, re-confirm before closing NL-ACC-01)
 
-- `pytest tests/w3c/test_coverage_gate.py -q` green (QUERY_EVAL ≥ 96.4%) or
+- `pytest tests/w3c/test_coverage_gate.py -q` green (QUERY_EVAL at 100% of in-scope cases) or
   skips key-free when the W3C corpus isn't fetched locally.
 - `git diff --stat -- arango_sparql/translate/` empty across every phase
   commit — the transpiler is untouched by NL-ACC-01.
@@ -913,7 +913,7 @@ Same secret hygiene as §6: **never commit a key or raw prompts/completions**
 
 ### 10.7 Non-regression re-confirm (unchanged, re-confirm before closing NL-ACC-02)
 
-- `pytest tests/w3c/test_coverage_gate.py -q` green (QUERY_EVAL ≥ 96.4%) or
+- `pytest tests/w3c/test_coverage_gate.py -q` green (QUERY_EVAL at 100% of in-scope cases) or
   skips key-free when the W3C corpus isn't fetched locally.
 - `git diff --stat -- arango_sparql/translate/` empty across every phase
   commit — the transpiler is untouched by NL-ACC-02.
@@ -1140,7 +1140,7 @@ numbers, per-case verdicts, and provenance cross into `baseline.json`.
 
 ### 11.4 Non-regression re-confirm (unchanged, re-confirm before closing NL-GEN-01)
 
-- `pytest tests/w3c/test_coverage_gate.py -q` green (QUERY_EVAL ≥ 96.4%) or
+- `pytest tests/w3c/test_coverage_gate.py -q` green (QUERY_EVAL at 100% of in-scope cases) or
   skips key-free when the W3C corpus isn't fetched locally.
 - `git diff --stat -- arango_sparql/translate/` empty across every phase
   commit — the transpiler is untouched by NL-GEN-01.

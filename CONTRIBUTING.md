@@ -25,12 +25,16 @@ contributor who has not signed.
 ## Development setup
 
 ```bash
-git clone https://github.com/ArthurKeen/arango-sparql-py.git
+git clone https://github.com/arango-solutions-org/arango-sparql-py.git
 cd arango-sparql-py
 
+# With uv (what the rest of this file assumes; uv.lock is committed)
+uv sync --extra dev --extra nl --extra service
+
+# Or with plain pip, installing what CI installs
 python -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev]"
+pip install -e ".[dev,nl,service]"
 
 # Optional: link sibling repos as read-only references for AI agents
 # and porting work. Symlinks are gitignored; recreate locally as needed.
@@ -41,25 +45,36 @@ pip install -e ".[dev]"
 
 ```bash
 # Translation unit + golden tests + cross-validation against pyoxigraph
-# (no database needed; this is the CI-blocking baseline).
-pytest -q
+# (no database needed; CI runs exactly this selection on Python 3.11 and 3.12)
+pytest -q -m "not integration and not w3c and not eval"
 
 # With coverage
-pytest -q --cov=arango_sparql
+pytest -q -m "not integration and not w3c and not eval" --cov=arango_sparql
 
-# W3C SPARQL 1.1 DAWG harness (translation-only; no live ArangoDB)
+# Types (CI-blocking; the checked modules are listed in pyproject.toml)
+mypy
+
+# W3C SPARQL 1.1 DAWG harness (translation-only; no live ArangoDB).
+# The test data is not committed: fetch it once.
+bash scripts/fetch_w3c.sh
 pytest -q tests/w3c -m w3c
 
 # Refresh the W3C coverage report after touching the translator
 python tests/w3c/analyze_coverage.py --write
 
-# Live W3C harness (Docker required; runs translated AQL against
-# ArangoDB and compares cursor bindings to the W3C-expected results)
+# Integration tests, then the live W3C harness (Docker required; both run the
+# translated AQL on ArangoDB). They refuse a non-local ARANGO_URL. The vector
+# search tests need the second server, started with --vector-index.
 docker compose up -d
+docker compose --profile vector up -d arangodb-vector
+RUN_INTEGRATION=1 pytest -q tests/integration
 RUN_INTEGRATION=1 pytest -q tests/w3c/test_w3c_live_execution.py
 
 # NL→SPARQL evaluation harness (slow, gated)
-RUN_EVAL=1 pytest -q tests/nl2sparql/eval
+RUN_EVAL=1 pytest -q -m eval
+
+# Frontend
+cd ui && npm ci && npm run lint && npm test && npm run build
 ```
 
 ## Code style
@@ -84,11 +99,13 @@ covers:
 1. Inspect the rdflib Algebra shape with `pprintAlgebra`
 2. Implement the visitor against `arango_sparql.translate.builder.AqlQueryBuilder`
 3. Add a YAML golden under `tests/translate/<construct>.yml`
-4. Add a cross-validation case under `tests/cross/test_bgp_select_cross.py`
-   (compares AQL output to pyoxigraph as the W3C reference store)
-5. Re-run the W3C harness; XPASS counts should rise (or at minimum not regress)
+4. Add a cross-validation case under `tests/cross/` (compares the answers with
+   pyoxigraph, the W3C reference store) and a live one under
+   `tests/integration/`, since the in-memory interpreter is not ArangoDB
+5. Re-run the W3C harness; translation coverage is gated at 100 % of the
+   in-scope cases, and live passes must not regress
 6. Refresh `tests/w3c/COVERAGE_REPORT.md` via `analyze_coverage.py --write`
-7. Update `references/arango-sparql/` mapping notes if porting legacy semantics
+7. Update the feature's row in `docs/SPARQL_SUPPORT_SCORECARD.md`
 
 ## Adding test cases
 
@@ -102,22 +119,24 @@ Translation goldens live in `tests/translate/<construct>.yml`. Each case has:
 The corresponding Python test (`test_translate_<construct>_goldens.py`)
 parametrizes over the YAML and asserts AQL + bind_vars exactly.
 
-Cross-validation cases (`tests/cross/test_bgp_select_cross.py`) round-trip
+Cross-validation cases (`tests/cross/`) round-trip
 the same query through both arango-sparql-py (via an in-memory AQL-subset
 interpreter) and pyoxigraph, and assert bag- or order-equality on bindings.
 
 ## Project structure
 
 - `arango_sparql/translate/` — parser, visitor, builder, schema resolver
-- `arango_sparql/service/` — FastAPI app, models, routes (`/translate`, `/execute`, `/explain`, `/profile`, `/nl-*`)
+- `arango_sparql/service/` — FastAPI app, models, routes (`/sparql`, `/translate`, `/execute`, `/schema/*`, `/nl-*`, …)
 - `arango_sparql/nl2sparql/` — NL → SPARQL pipeline (LLM-backed)
 - `tests/translate/` — parser unit tests + YAML-driven goldens
 - `tests/cross/` — pyoxigraph cross-validation
+- `tests/integration/` — tests against a live ArangoDB
 - `tests/w3c/` — W3C SPARQL 1.1 DAWG harness (translation-only + live)
+- `tests/ldbc/` — LDBC SNB correctness and performance harness
 - `tests/nl2sparql/` — NL pipeline unit tests + eval harness
 - `ui/` — Vite + React + TypeScript frontend
 - `references/` — symlinks to sibling repos (gitignored, recreated locally)
-- `docs/architecture/` — PRD and vision documents
+- `docs/architecture/` — the PRD (spec), the implementation plan (status) and feature plans
 - `.cursor/rules/` — scoped Cursor rules for AI agents
 - `.cursor/skills/sparql-to-aql/` — porting recipe (read first)
 
@@ -129,7 +148,7 @@ scoped rule files under `.cursor/rules/` and the porting recipe under
 
 ## Reporting bugs
 
-Please open an issue at <https://github.com/ArthurKeen/arango-sparql-py/issues>
+Please open an issue at <https://github.com/arango-solutions-org/arango-sparql-py/issues>
 with:
 
 - a minimal SPARQL query that reproduces the problem,

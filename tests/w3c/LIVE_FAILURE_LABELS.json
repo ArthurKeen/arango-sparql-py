@@ -1,21 +1,16 @@
 {
   "baseline": {
-    "commit": "2a0e62ab579167ce0ca016697039a1f52aee2fd2",
+    "commit": "da7efbb021e96631311580bf522ac3a39be93596",
     "profile": "document_edge",
     "total": 191,
-    "passed": 135,
-    "xfailed": 56
+    "passed": 137,
+    "xfailed": 54
   },
   "failures": {
     "bind/bind07": {
       "label": "genuine bug",
       "bucket": "translator",
       "diagnosis": "The translator evaluates UNION inside the outer FOR, so each inner BIND incorrectly sees outer ?o and binds ?z."
-    },
-    "bind/bind10": {
-      "label": "genuine bug",
-      "bucket": "translator",
-      "diagnosis": "The translator exposes the outer BIND value ?z inside the nested group FILTER even though ?z is not in scope there."
     },
     "construct/constructwhere04": {
       "label": "genuine bug",
@@ -207,11 +202,6 @@
       "label": "genuine bug",
       "bucket": "translator",
       "diagnosis": "The translator implements the negated property set with attribute scans only, so it misses the allowed ex:p3 object-property edge."
-    },
-    "property-path/pp16": {
-      "label": "genuine bug",
-      "bucket": "translator",
-      "diagnosis": "The translator seeds zero-length paths only from document URIs, omitting the explicit literal node \"test\" from the graph's term set."
     },
     "property-path/pp34": {
       "label": "genuine bug",

@@ -27,7 +27,10 @@ semantics — never invented from scratch.
     Algebra op).
   - `builder.py` — the parameterized AQL builder.
   - `resolver.py` — `SchemaResolver` over the in-memory OWL graph.
-  - `errors.py` — `SparqlError` hierarchy.
+  - One module per concern beside them (`paths.py`, `subselect.py`,
+    `optional_subquery.py`, `minus_exists.py`, `term_joins.py`, …). `visitor.py`
+    is far past the 1,500-line cap, so new logic goes in a module of its own.
+  - `arango_sparql/errors.py` — `SparqlError` hierarchy.
 
 ## Workflow
 
@@ -72,8 +75,8 @@ Common Algebra node names:
 | `BIND (... AS ?x)`     | `Extend`                             |
 | `GROUP BY` + aggregates| `Group` + `AggregateJoin`            |
 | Property paths         | `Path` (transitive: `MulPath`, …)    |
-| `VALUES`               | `ToMultiSet` / `values`              |
-| `SERVICE`              | `Service` (raise `UnsupportedSparql` until implemented)|
+| `VALUES`, sub-`SELECT` | `ToMultiSet`                         |
+| `SERVICE`              | `ServiceGraphPattern` (out of scope: `UnsupportedSparqlError`) |
 
 ### 2. Read the legacy JS
 
@@ -106,10 +109,8 @@ class AlgebraVisitor:
     def visit_LeftJoin(self, node): ...   # OPTIONAL
     def visit_Filter(self, node): ...
     def visit_unknown(self, node):
-        raise UnsupportedSparqlError(
-            code="E_UNSUPPORTED_NODE",
-            message=f"SPARQL Algebra node {node.name!r} is not implemented",
-        )
+        # The class carries the stable code, E_SPARQL_UNSUPPORTED.
+        raise UnsupportedSparqlError(f"SPARQL Algebra node {node.name!r} is not implemented yet")
 ```
 
 ### 4. Implement against the AQL builder
@@ -118,16 +119,19 @@ Never concatenate AQL. The builder handles aliasing, bind variable
 naming, and clause ordering.
 
 ```python
-# inside visit_LeftJoin (OPTIONAL)
-inner = self.visit(node.p1)            # required side
-opt = self.visit(node.p2)              # optional side
-self.builder.left_join(inner, opt, on=self._shared_vars(node.p1, node.p2))
+# e.g. a class scan with a type test
+self.builder.for_(alias, collection)                  # FOR <alias> IN @@c1_<name>
+self.builder.filter_eq(f"{alias}.type", self.builder.bind(type_value))
 ```
+
+Nested scopes (sub-SELECT, OPTIONAL subquery, MINUS / EXISTS probe) build into
+`builder.create_child()` and come back with `absorb_child`, which keeps alias and
+bind names apart. `builder.py` is the reference for the full set of methods.
 
 For literals, always go through the builder's bind-variable API:
 
 ```python
-self.builder.bind(value=literal.toPython())  # returns "@p7" (or similar)
+self.builder.bind(value=literal.toPython())  # returns "@_p7" (or similar)
 ```
 
 Refuse the temptation to write `f"FILTER {alias}.name == '{value}'"` —
@@ -138,11 +142,11 @@ that path is forbidden by `.cursor/rules/100-backend-python.mdc`.
 Create or extend a YAML golden file alongside the test:
 
 ```
-tests/translate/test_translate_optional_goldens.py
-tests/translate/optional.yml
+tests/translate/test_translate_leftjoin_goldens.py
+tests/translate/leftjoin.yml
 ```
 
-`optional.yml` shape (mirror Cypher's golden YAML):
+`leftjoin.yml` shape (mirror Cypher's golden YAML):
 
 ```yaml
 - name: simple_optional
@@ -182,7 +186,8 @@ set-equality for ASK/CONSTRUCT.
 ```bash
 uv run ruff check .
 uv run pytest -q -ra
-uv run pytest -q -m cross  # only when integration env is up
+uv run pytest -q tests/cross          # no database: an in-memory AQL interpreter
+RUN_INTEGRATION=1 uv run pytest -q tests/integration   # local ArangoDB up
 ```
 
 ## Worked example: porting `OPTIONAL`
@@ -192,14 +197,16 @@ uv run pytest -q -m cross  # only when integration env is up
    search for `translateLeftJoin` / `OPTIONAL`. Note it emits a
    `LET opt = (FOR ... RETURN ...)[0]` subquery and uses null-coalescing
    in the projection.
-3. **Visitor**: add `visit_LeftJoin(self, node)` to
-   `arango_sparql/translate/visitor.py`.
-4. **Builder**: extend with `builder.left_join(required, optional, on)`
-   that emits the `LET ...[0]` pattern. Bind vars stay parameterized.
-5. **Golden**: `tests/translate/optional.yml` with one minimal case and
+3. **Visitor**: `visit_LeftJoin(self, node)` in
+   `arango_sparql/translate/visitor.py` decides which form applies.
+4. **Emitter**: `arango_sparql/translate/optional_subquery.py` emits the
+   correlated-subquery form through the builder. Bind vars stay
+   parameterized. (Unlike the legacy `[0]`, it keeps every match.)
+5. **Golden**: `tests/translate/leftjoin.yml` with one minimal case and
    one nested-OPTIONAL case.
-6. **Cross**: `tests/cross/test_optional.py` over a 5-triple toy
-   dataset loaded into both `pyoxigraph` and ArangoDB.
+6. **Cross**: `tests/cross/test_optional_fan_out_cross.py` over a toy
+   dataset, and `tests/integration/test_optional_edges_live.py` on a real
+   ArangoDB.
 
 ## When you are stuck
 

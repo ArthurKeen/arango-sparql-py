@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-This project is pre-1.0. Security fixes are made on the `main` branch only;
-there are no maintenance branches yet. Once a `1.x` release ships, this
+This project is pre-1.0. Security fixes are made on the `main` branch and ship in
+the next release; there are no maintenance branches yet. Once a `1.x` release ships, this
 section will be updated with the supported release matrix.
 
 ## Reporting a vulnerability

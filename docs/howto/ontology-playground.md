@@ -38,7 +38,7 @@ fixture instead — see `tests/integration/test_aoe_roundtrip.py`.)
 ```bash
 curl -s -X POST http://localhost:8000/connect \
   -H "Content-Type: application/json" \
-  -d '{"url": "http://localhost:8529", "database": "sparql-to-aql", "username": "root", "password": "<your-password>"}'
+  -d '{"url": "http://localhost:8532", "database": "sparql-to-aql", "username": "root", "password": "<your-password>"}'
 # -> {"token": "...", ...}
 ```
 

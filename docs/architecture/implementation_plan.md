@@ -56,11 +56,11 @@ of that project's chat-first "Query Workbench Shell"
 | WP-UI-7 | UI | Query history + sample queries | §10.7 | ✅ Done |
 | WP-UI-PROXY | UI | Dev vite proxy for `/mapping` + `/sample-queries` | §A.9 | ✅ Done |
 | WP-UI-SHELL | UI | Chat-first workbench shell (Phase 0–4) | §10.0 | ✅ Done (Phase 0–4) |
-| WP-UI-CAT | UI | Schema-catalog readiness UX (pending/analyzing) | §10.17 | ⛔ Blocked (needs backend async introspect) |
+| WP-UI-CAT | UI | Schema-catalog readiness UX (pending/analyzing) | §10.17 | 🟡 Backend and polling done; the banner has no Check again / Analyze now yet |
 | WP-UI-GRAPH | UI | Schema-graph scalability (bundling/search/weight/expand) | §10.18 | ✅ Done |
 | WP-UI-EDITOR | UI | SPARQL completion + hover + PrefixManager + explain/profile keymap | §10.2 | ✅ Done |
 | WP-UI-AQL | UI | AQL edit-and-rerun wiring + `mapping` prop for completion | §10.3 | ✅ Done |
-| WP-EDITOR-CORE | UI + Backend | Shared SPARQL editor core (workbench + CDF) + editor vocabulary v1 + workbench §10.2 class-aware completion + Format (#68) | §10.2, §10.2.1 | 🟡 Built and tested here; CDF adoption waits on a release |
+| WP-EDITOR-CORE | UI + Backend | Shared SPARQL editor core (workbench + CDF) + editor vocabulary v1 + workbench §10.2 class-aware completion + Format (#68) | §10.2, §10.2.1 | ✅ Done (released in 0.4.0; CDF adopted it in contextual-data-fabric#203) |
 | WP-UI-EXPLAIN | UI | Explain/Profile result tabs + client wiring | §10.5 | ✅ Done |
 | WP-UI-PALETTE | UI | Command palette (`Mod-K`) | §10.7 | ✅ Done |
 | WP-UI-TENANT | UI | Mount `TenantSelector` when multitenancy detected | §10.6 | ⛔ Blocked (no tenant-catalogue / `/session/tenant` route) |
@@ -178,22 +178,13 @@ prefixes added to `proxiedPaths`; `npm run build` green.
 
 ### WP-UI-CAT — schema-catalog readiness UX (§10.17)
 
-> ⚠️ **Backend dependency — not a pure-UI WP.** `GET /schema/introspect`
-> (`arango_sparql/service/routes/schema.py`) is **synchronous**: it blocks
-> until the analyzer finishes and has no `status: "pending"` / async
-> "analyzing" state. The PRD §10.17 `introspectSchemaUntilReady` poll has
-> nothing to poll against yet. Doing this WP requires a **backend slice
-> first** (async schema acquisition + a `pending`/`analyzing` status on
-> the introspect response), then the UI poll. A lighter UI-only slice is
-> possible (show a non-blocking "Analyzing schema…" banner with elapsed
-> time + cancel around the synchronous call) but does not deliver the
-> spec'd polling contract. **Decision needed** before starting.
-
-Planned shape once the backend supports it: add `schemaPending` /
-`schemaAnalyzing` to the store, poll `introspectSchemaUntilReady` on
-connect / graph-scope change, and render an amber "Schema is being
-analyzed" banner with **Check again** / **Analyze now** rather than an
-indefinite spinner. **Verify:** reducer tests for the pending lifecycle.
+- **Done:** `GET /schema/introspect` answers `status: "pending"` at once and
+  analyses in the background (PRD §6.3.5); the client polls it
+  (`schemaIntrospectUntilReady` in `ui/src/api/client.ts`) on connect and on a
+  graph-scope change, says the schema is being analyzed, and stops polling after
+  its time limit instead of hanging.
+- **Remaining:** the amber banner of §10.17 with **Check again** and **Analyze
+  now**, and its store flags.
 
 ### WP-UI-GRAPH — schema-graph scalability (§10.18) ✅ Done
 
@@ -260,7 +251,7 @@ indefinite spinner. **Verify:** reducer tests for the pending lifecycle.
   used/missing detection (incl. IRI/string false-positives), CURIE
   expansion, var extraction, and hover. 90 UI tests green; build clean.
 
-### WP-EDITOR-CORE — shared SPARQL editor core (§10.2.1, issue #68) 🟡 Built here; CDF adoption pending a release
+### WP-EDITOR-CORE — shared SPARQL editor core (§10.2.1, issue #68) ✅ Done
 
 - **Why:** the workbench and the contextual-data-fabric (CDF) demo each had
   their own SPARQL suggestion rules, and they disagreed. The workbench offered
@@ -315,9 +306,8 @@ indefinite spinner. **Verify:** reducer tests for the pending lifecycle.
   relationships); three `/schema/introspect` route tests; UI
   `sparqlEditorCore.test.ts` and new `sparqlComplete.test.ts` cases; `ruff`, `mypy` (now also over `arango_sparql/editor` and
   `schema/vocabulary.py`), `tsc -b`, `eslint` (no new warnings), `vite build`.
-- **Remaining:** CDF drops its copy of the rules and embeds the core from its
-  pinned install. That is a CDF pull request held as a draft until a release
-  that includes this work. The design still needs PJ's review.
+- **Adopted by CDF:** its demo editor embeds the core from its pinned install in
+  place of its own copy of the rules (contextual-data-fabric#203, 2026-10-21).
 
 ### WP-UI-AQL — AQL edit-and-rerun (§10.3) ✅ Done
 
@@ -409,22 +399,14 @@ AQL panes in `App.tsx`.
 
 ### WP-UI-THEME — light theme (§10.8) ✅ Done
 
-- **Status:** shipped. Dark stays the default; a system/dark/light toggle
-  lives in the gear menu (**Appearance → Theme**).
-- **Mechanism:** the app chrome uses literal Tailwind gray utilities, and
-  Tailwind v4 compiles those to `var(--color-gray-NNN)`. So `index.css`
-  retones the *entire* app by overriding an **inverted** gray ramp under
-  `html.light` (gray-950 app-bg → light, gray-100 text → dark) — no
-  per-component rewrite. CodeMirror follows the same switch: `theme.ts`
-  now reads a `--cm-*` palette defined per-theme in `index.css`. Accent
-  colours (indigo/emerald/…) are unchanged in both themes. The handful of
-  literal `text-white` used as page text/inputs/headings were moved to
-  `text-gray-100` so they invert; `text-white` on coloured buttons stays.
-- **State:** `hooks/useTheme.ts` resolves mode → theme (honours
-  `prefers-color-scheme` in system mode, live-updates on OS change),
-  toggles `html.light`/`.dark` + `color-scheme`, persists to
-  `localStorage["sparql_theme"]`. Pure `utils/theme.ts`
-  (`resolveTheme` / `nextMode` / `parseThemeMode`) has 6 tests.
+- **Status:** shipped, then replaced by the day/night pair of PRD §10.8: day is
+  the default, and the header's `ThemeToggle` switches it. There is no
+  system mode and no toggle in the gear menu any more.
+- **Mechanism:** `ui/src/palette.css` points the Tailwind colour variables at
+  Arango tokens per theme, so components need no per-theme classes. CodeMirror
+  follows through the `--cm-*` tokens.
+- **State:** `ui/src/theme/theme.ts` sets `<html data-theme="light|dark">` and
+  remembers the choice in `localStorage["arango-sparql.theme"]`.
 - **Reduced motion:** `@media (prefers-reduced-motion: reduce)` neutralises
   animations/transitions app-wide (covers §10.10's reduced-motion row).
 - **Verify:** 113 UI tests green; build clean.
@@ -478,7 +460,7 @@ authority for the WP-LDBC-* scope; the tracking table above carries status.
 - **Phase 3** (optional): cross-transpiler comparison with
   `arango-cypher-py` on the same load; a hybrid layout.
 
-The status emoji 📝 means *proposed*. Findings so far are in the plan's §3.3.
+Findings so far are in the plan's §3.3.
 
 ---
 
@@ -495,8 +477,7 @@ every `@app` route. Findings:
   WP-UI-AQL.)*
 - **Backend gaps (client ready, route missing):** `/sample-queries`
   (PRD §A.9; `SampleQueries.tsx` degrades to static samples — swallowed
-  404); `/schema/introspect` has no async `pending` status (blocks
-  WP-UI-CAT); no tenant catalogue / `/session/tenant` (blocks
+  404); no tenant catalogue / `/session/tenant` (blocks
   WP-UI-TENANT); transpiler emits no source map (blocks WP-UI-CORR).
 - **Unused backend surface (opportunities, not bugs):** `/nl-explain`,
   `/nl-execute`, `/schema/properties`, `/schema/summary`, `/connections`

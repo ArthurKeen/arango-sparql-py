@@ -24,7 +24,7 @@ pieces:
 ## Prerequisites
 
 1. **`.env` at the repo root** with the platform coordinator + credentials. The
-   deploy script reads these to log into the Container Manager (and they double
+   deploy tool reads these to log into the Container Manager (and they double
    as the service's ArangoDB connection):
 
    | Var | Meaning |
@@ -37,13 +37,16 @@ pieces:
    `.env` is gitignored — never commit it. (`ARANGO_ENDPOINT` / `ARANGO_USERNAME`
    are also accepted as cross-estate fallbacks.)
 2. **`npm`** on PATH (the UI is built into the tarball) — or set `PACKAGE_NO_UI=1`.
-3. `pip install requests` (only dependency the deploy script needs).
+3. **`uv`** — the deploy tool is pinned in the `deploy` dependency group, and
+   `uv run --group deploy` installs it.
 
 ## Build the tarball
 
 ```bash
-# UI bundled by default (Vite base:"./" → works under any mount path, no rebuild):
-bash scripts/package_arango_manual.sh            # -> ./arango-sparql-py.tar.gz
+# UI bundled by default (Vite base:"./" → works under any mount path, no rebuild).
+# SERVICE_ROOT_PATH is the mount path the API needs (next section but one):
+SERVICE_ROOT_PATH=/_service/uds/_db/<db>/arango-sparql-py \
+  bash scripts/package_arango_manual.sh          # -> ./arango-sparql-py.tar.gz
 
 # Bare API, no UI:
 PACKAGE_NO_UI=1 bash scripts/package_arango_manual.sh
@@ -66,8 +69,8 @@ service instead — that's the more secure path for shared clusters.
 ```bash
 uv run --group deploy arango-byoc-deploy list                  # what's uploaded / deployed
 uv run --group deploy arango-byoc-deploy update                # the usual: preflight → upload → swap → verify
-uv run --group deploy arango-byoc-deploy verify --expect-version 0.2.0
-uv run --group deploy arango-byoc-deploy rollback --to 0.2.0-1 # redeploy an uploaded build; verifies its release
+uv run --group deploy arango-byoc-deploy verify --expect-version <version>
+uv run --group deploy arango-byoc-deploy rollback --to <version>-<n> # redeploy an uploaded build; verifies its release
 uv run --group deploy arango-byoc-deploy delete                # remove the instance
 ```
 
@@ -88,14 +91,16 @@ Defaults live in `[tool.arango-byoc]`; override per run with `--instance`,
 The platform serves the instance under a path prefix:
 
 ```
-/_service/uds/_db/<db>/<instance>/        (or /_global/<instance>/ when --db '')
+/_service/uds/_db/<db>/<instance>/        (or /_service/uds/_global/<instance>/ when --db '')
 ```
 
 - The **UI** works there automatically (relative asset URLs).
 - For the **API** (`/openapi.json`, `/sparql`, …) to answer under the same
-  prefix, set the service env **`ROOT_PATH`** to that mount path (the deploy
-  prints it). Add it to the baked `.env` or the Container Manager env vars, e.g.
-  `ROOT_PATH=/_service/uds/_db/mydb/arango-sparql-py`.
+  prefix, the service needs the env var **`ROOT_PATH`** set to that mount path.
+  Pass it to the packager as `SERVICE_ROOT_PATH`, e.g.
+  `SERVICE_ROOT_PATH=/_service/uds/_db/mydb/arango-sparql-py`, which bakes it into
+  the bundle and warns when it is missing; or set `ROOT_PATH` in the service's
+  Container Manager env vars. A `ROOT_PATH` in your own `.env` is not baked.
 
 ## TLS
 
@@ -108,14 +113,14 @@ TLS (PRD §15.1, §8.6 T3).
 
 ## Verify
 
-`update` finishes by polling `<mount>/` (or `<mount>/health` for `--no-ui`) until
+`update` finishes by polling `<mount>/health` until
 HTTP 200, then requires: the root to return 200 when the UI is bundled;
 `openapi.json`'s version to equal the release; every asset the page references
 to load from under the mount; and `<mount>/health` to answer. Run it standalone
 any time:
 
 ```bash
-uv run --group deploy arango-byoc-deploy verify --expect-version 0.2.0
+uv run --group deploy arango-byoc-deploy verify --expect-version <version>
 ```
 
 ## Health endpoints
